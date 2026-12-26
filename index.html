@@ -124,7 +124,12 @@ body.splat #go,body.splat #go2,body.splat #danceBtn{opacity:.3;pointer-events:no
 #danceBtn{position:fixed;left:14px;top:128px;z-index:3;width:72px;height:72px;border:0;padding:0;border-radius:50%;background:#ff5d9e;cursor:pointer;display:grid;place-items:center;box-shadow:0 5px 0 rgba(0,0,0,.3)}
 #danceBtn[aria-pressed=true]{background:var(--sun)}
 #danceBtn canvas{width:46px;height:46px}
-#go[hidden],#go2[hidden],#danceBtn[hidden]{display:none}
+#go3{position:fixed;top:140px;right:14px;z-index:3;width:56px;height:56px;border:0;padding:0;border-radius:50%;background:#4ac3ff;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+#go3 canvas{width:34px;height:34px;transform:rotate(-90deg)}
+#go3.back{top:76px}
+#go3.back canvas{transform:rotate(90deg)}
+body.splat #go3{opacity:.3;pointer-events:none}
+#go[hidden],#go2[hidden],#go3[hidden],#danceBtn[hidden]{display:none}
 @media (max-width:420px){.item{width:58px;height:58px}.tab{width:46px}#tabs{gap:4px;padding-left:12px}}
 </style>
 </head>
@@ -132,6 +137,7 @@ body.splat #go,body.splat #go2,body.splat #danceBtn{opacity:.3;pointer-events:no
 <canvas id="stage" aria-label="Gloop the slime. Touch to squish and stretch."></canvas>
 <button id="go" type="button" aria-label="Go to the backyard"></button>
 <button id="go2" type="button" class="back" aria-label="Go to the dance room"></button>
+<button id="go3" type="button" aria-label="Go upstairs to the bedroom"></button>
 <button id="danceBtn" type="button" aria-label="Dance" aria-pressed="false" hidden></button>
 <button id="mute" aria-label="Sound" aria-pressed="true"></button>
 <div id="hud"><button id="path" aria-label="Rewards"><span id="star"></span><span id="bar"><span id="fill"></span></span><span id="next"></span></button><div id="coins" aria-label="Coins"><span id="coinI"></span><span id="coinN">0</span></div></div>
@@ -1130,6 +1136,7 @@ cv.addEventListener('pointerdown', e => {
   }
   const nd = need();
   if (nd) { const tp = thoughtPos(); if (Math.hypot(tp.x - e.clientX, tp.y - e.clientY) < tp.r + 10) { state.tab = nd === 'strawberry' ? 'snacks' : 'care'; save(); buildTabs(); buildItems(); sfx.pop(); return; } }
+  if (place === 'bed') { const over = overBed(e.clientX, e.clientY), on = inside(e.clientX, e.clientY); if (!inBed && over && !on) { setBed(true); return; } if (inBed && !on && !over) { setBed(false); return; } if (inBed && over && !on && !asleep) { setSleep(true); return; } }
   if (place === 'yard' && ride2) return;
   if (place === 'yard' && !inside(e.clientX, e.clientY) && overSlide(e.clientX, e.clientY)) { startSlide(); return; }
   if (place === 'yard') { const over = overPool(e.clientX, e.clientY), on = inside(e.clientX, e.clientY); if (!swim && over && !on) { setSwim(true); return; } if (swim && !on && !over) { setSwim(false); return; } if (swim && on) splashAt(e.clientX, 5); }
@@ -1305,7 +1312,7 @@ muteBtn.addEventListener('click', () => { state.muted = !state.muted; save(); bu
 /* ---------- smoothies: drop snacks in the blender, tap it to blend, and the slime drinks it and turns that color for a bit ---------- */
 const SIP = { strawberry: [255, 77, 109], cookie: [201, 138, 75], donut: [255, 143, 192], carrot: [255, 138, 42], melon: [255, 110, 130], icecream: [255, 236, 200], pizza: [242, 170, 60] };
 let shake = null, shakeK = 1, tintUntil = 0, tintC = { h: 0, s: 0, l: 0 };
-function homeX() { return ride2 ? ride2.x : swim ? poolGeo().x : place === 'yard' ? Math.max(R0 * .56 + 10, W * .22) : W / 2 - (shake ? Math.min(W * .15, 160) : 0); }
+function homeX() { return ride2 ? ride2.x : swim ? poolGeo().x : inBed ? bedGeo().x : place === 'yard' || place === 'bed' ? Math.max(R0 * .56 + 10, W * .22) : W / 2 - (shake ? Math.min(W * .15, 160) : 0); }
 function blenderGeo() { const h = clamp(groundY * .45, 150, 320), w = h * .5; return { x: W - Math.max(w * .95, W * .13), y: groundY + 2, w, h }; }
 function setShake(v) {
   if (!!shake === v) return;
@@ -1552,11 +1559,11 @@ let place = 'home', swim = false, lift = 0;
 const goBtn = document.getElementById('go'); goBtn.appendChild(iconCanvas('arrow'));
 goBtn.addEventListener('click', () => { setPlace(place === 'yard' ? 'home' : 'yard'); sfx.pop(); });
 function setPlace(v) {
-  if (place === v) return; ride2 = null; if (swim) setSwim(false);
+  if (place === v) return; ride2 = null; inBed = false; bedSleepAt = 0; if (swim) setSwim(false);
   if (dancing) setDance(false);
   if (v !== 'home') { if (feast) setEat(false); if (match) setMatch(false); if (ride) setRide(false); }
   place = v; cx = homeX(); goBtn.classList.toggle('back', v === 'yard'); goBtn.setAttribute('aria-label', v === 'yard' ? 'Go back home' : 'Go to the backyard'); wobble(200);
-  goBtn.hidden = v === 'dance'; go2.hidden = v === 'yard'; go2.classList.toggle('back', v !== 'dance'); go2.setAttribute('aria-label', v === 'dance' ? 'Go back home' : 'Go to the dance room'); danceBtn.hidden = v !== 'dance';
+  goBtn.hidden = v === 'dance' || v === 'bed'; go2.hidden = v === 'yard' || v === 'bed'; go3.hidden = v === 'yard' || v === 'dance'; go3.classList.toggle('back', v === 'bed'); go3.setAttribute('aria-label', v === 'bed' ? 'Go back downstairs' : 'Go upstairs to the bedroom'); go2.classList.toggle('back', v !== 'dance'); go2.setAttribute('aria-label', v === 'dance' ? 'Go back home' : 'Go to the dance room'); danceBtn.hidden = v !== 'dance';
 }
 function poolGeo() { const rx = Math.min(R0 * .75, W * .26), ry = rx * .1, ph = R0 * .15; return { x: W - rx - Math.max(14, W * .04), rx, ry, ph, wy: groundY - ph, lift: (ph - ry) * .5 }; }
 function overPool(x, y) { const g = poolGeo(); return Math.abs(x - g.x) < g.rx && y > g.wy - g.ry - 30 && y < groundY + 30; }
@@ -1627,6 +1634,55 @@ function drawDance() {
   const cols = Math.max(6, Math.round(W / 110)), tw = W / cols;
   for (let r = 0, y = fy; y < H; r++) { const th = 30 + r * 10; for (let q = 0; q < cols; q++) { const lit = dancing && (q * 3 + r * 5 + bi) % 4 === 0; ctx.fillStyle = dancing ? `hsl(${(q * 47 + r * 83 + bi * 50) % 360},85%,${lit ? 68 : 42}%)` : (q + r) % 2 ? '#4a3794' : '#3b2a7a'; ctx.fillRect(q * tw + 1.5, y + 1.5, tw - 3, th - 3); } y += th; }
   ctx.fillStyle = dancing ? `hsl(${(bi * 50) % 360},95%,70%)` : '#ff5d9e'; ctx.fillRect(0, fy - 5, W, 6);
+}
+/* ---------- bedroom: the blue arrow goes upstairs; tap the bed and the slime hops in, gets tucked up and falls asleep ---------- */
+const go3 = document.getElementById('go3'); go3.appendChild(iconCanvas('arrow'));
+go3.addEventListener('click', () => { setPlace(place === 'bed' ? 'home' : 'bed'); sfx.pop(); });
+let inBed = false, bedSleepAt = 0;
+function bedGeo() { const w = Math.min(R0 * 1.75, W * .52), mh = R0 * .3; return { x: W - w / 2 - Math.max(14, W * .04), w, mh, lift: mh * .72 }; }
+function overBed(x, y) { const g = bedGeo(); return Math.abs(x - g.x) < g.w * .56 && y > groundY - g.mh - R0 * .7 && y < groundY + 30; }
+function setBed(v) {
+  if (inBed === v) return; inBed = v; grabs.clear(); cx = homeX(); boredT = 0; for (const p of pts) p.vy -= R * 5;
+  if (v) { bedSleepAt = time + 1; sfx.boing(); } else { bedSleepAt = 0; if (asleep) setSleep(false); else sfx.boing(); }
+}
+function drawBedroom() {
+  const fy = groundY - R0 * .12, g = bedGeo(), gy = groundY + 2, lit = 1 - nightK;
+  const wg = ctx.createLinearGradient(0, 0, 0, fy); wg.addColorStop(0, '#27346f'); wg.addColorStop(1, '#4353a0'); ctx.fillStyle = wg; ctx.fillRect(0, 0, W, H);
+  for (const d of wallDots) if (d.k > .45) { ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.k * 9); ctx.globalAlpha = .25 + .35 * (.5 + .5 * Math.sin(time * 1.5 + d.x)); starPath(ctx, d.r * 5, 5, .22); ctx.fillStyle = '#ffe58a'; ctx.fill(); ctx.restore(); }
+  /* round window with the night sky */
+  const wr = Math.min(W * .1, fy * .17, 90), wx = Math.max(W * .14, wr + 24), wy = Math.max(200 + wr, fy * .4);
+  dot(ctx, wx, wy, wr * 1.14, '#fff3dc'); ctx.save(); ctx.beginPath(); ctx.arc(wx, wy, wr, 0, TAU); ctx.clip(); ctx.fillStyle = '#141a4a'; ctx.fillRect(wx - wr, wy - wr, wr * 2, wr * 2);
+  dot(ctx, wx + wr * .3, wy - wr * .25, wr * .3, '#fff3dc'); dot(ctx, wx + wr * .42, wy - wr * .33, wr * .27, '#141a4a');
+  for (const [x, y] of [[-.5, -.4], [-.2, .1], [-.6, .3], [.1, -.6], [.5, .4], [0, .55]]) dot(ctx, wx + x * wr, wy + y * wr, wr * (.035 + .02 * Math.sin(time * 3 + x * 20)), '#fff');
+  ctx.restore(); ctx.fillStyle = '#fff3dc'; ctx.fillRect(wx - wr * .05, wy - wr, wr * .1, wr * 2); ctx.fillRect(wx - wr, wy - wr * .05, wr * 2, wr * .1);
+  /* floor and rug */
+  ctx.fillStyle = '#8d6a9e'; ctx.fillRect(0, fy, W, H); ctx.strokeStyle = 'rgba(60,35,80,.3)'; ctx.lineWidth = 2; ctx.beginPath(); for (let y = fy + 26, r = 0; y < H; y += 26 + r * 6, r++) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
+  ctx.fillStyle = '#fff3dc'; ctx.fillRect(0, fy - 10, W, 12);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, fy + 2, W, H); ctx.clip(); ctx.beginPath(); ctx.ellipse(Math.max(R0 * .56 + 10, W * .22), groundY + R0 * .05, R0 * .8, R0 * .14, 0, 0, TAU); ctx.fillStyle = '#6fc7ff'; ctx.fill(); ctx.restore();
+  /* nightstand and lamp */
+  const nx = g.x - g.w / 2 - R0 * .28, nu = R0 * .22;
+  if (nx > R0 * .3) { rr(ctx, nx - nu * .8, gy - nu * 1.5, nu * 1.6, nu * 1.5, nu * .12); ctx.fillStyle = '#b98a55'; ctx.fill(); dot(ctx, nx, gy - nu * .8, nu * .12, '#7a5530');
+    if (lit > .05) { ctx.globalAlpha = .28 * lit; dot(ctx, nx, gy - nu * 2.7, nu * 2.2, '#ffe58a'); ctx.globalAlpha = 1; }
+    ctx.fillStyle = '#7a5530'; ctx.fillRect(nx - nu * .07, gy - nu * 2.3, nu * .14, nu * .8); ctx.beginPath(); ctx.moveTo(nx - nu * .7, gy - nu * 2.2); ctx.lineTo(nx - nu * .4, gy - nu * 3.2); ctx.lineTo(nx + nu * .4, gy - nu * 3.2); ctx.lineTo(nx + nu * .7, gy - nu * 2.2); ctx.closePath(); ctx.fillStyle = lit > .5 ? '#ffe58a' : '#c9a94f'; ctx.fill(); }
+  /* bed, back half: headboard, mattress and pillow */
+  const L = g.x - g.w / 2, Rt = g.x + g.w / 2, top = gy - g.mh;
+  rr(ctx, Rt - R0 * .12, top - R0 * .62, R0 * .16, g.mh + R0 * .62, R0 * .05); ctx.fillStyle = '#b98a55'; ctx.fill();
+  rr(ctx, Rt - R0 * .5, top - R0 * .56, R0 * .44, R0 * .6, R0 * .12); ctx.fillStyle = '#c99a63'; ctx.fill(); ctx.save(); ctx.translate(Rt - R0 * .28, top - R0 * .3); heartPath(ctx, R0 * .16); ctx.fillStyle = '#ff8fc0'; ctx.fill(); ctx.restore();
+  rr(ctx, L, top, g.w - R0 * .06, g.mh - R0 * .1, R0 * .06); ctx.fillStyle = '#fff'; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(g.x + g.w * .12, top - R0 * .05, g.w * .3, R0 * .13, 0, 0, TAU); ctx.fillStyle = '#eef4ff'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#c9d6f2'; ctx.stroke();
+}
+function drawBedFront() {
+  const g = bedGeo(), gy = groundY + 2, L = g.x - g.w / 2, Rt = g.x + g.w / 2, top = gy - g.mh, bt = top - R0 * (inBed ? .1 : .03);
+  /* blanket, tucked over the sleeper, with a folded edge */
+  ctx.beginPath(); ctx.moveTo(L, gy - R0 * .1); ctx.lineTo(L, bt + R0 * .05); ctx.quadraticCurveTo(L, bt, L + R0 * .06, bt);
+  for (let i = 0; i <= 10; i++) { const x = L + R0 * .06 + (Rt - R0 * .18 - L) * i / 10; ctx.lineTo(x, bt + Math.sin(i * 1.3 + (asleep ? time * 1.6 : 0)) * R0 * .012); }
+  ctx.lineTo(Rt - R0 * .1, gy - R0 * .1); ctx.closePath(); ctx.fillStyle = '#6f8dff'; ctx.fill();
+  ctx.save(); ctx.clip(); ctx.fillStyle = '#ffe58a'; for (let i = 0; i < 9; i++) { ctx.save(); ctx.translate(L + g.w * (.08 + i * .105), bt + R0 * (.12 + (i % 2) * .1)); ctx.rotate(i); starPath(ctx, R0 * .08, 5, .22); ctx.fill(); ctx.restore(); } ctx.restore();
+  rr(ctx, L + R0 * .02, bt - R0 * .015, g.w - R0 * .2, R0 * .07, R0 * .035); ctx.fillStyle = '#fff'; ctx.fill();
+  /* frame and footboard */
+  rr(ctx, L - R0 * .03, gy - R0 * .14, g.w + R0 * .02, R0 * .1, R0 * .03); ctx.fillStyle = '#b98a55'; ctx.fill();
+  rr(ctx, L - R0 * .08, top - R0 * .16, R0 * .14, g.mh + R0 * .16, R0 * .05); ctx.fillStyle = '#c99a63'; ctx.fill(); dot(ctx, L - R0 * .01, top - R0 * .18, R0 * .07, '#b98a55');
+  for (const x of [L + R0 * .04, Rt - R0 * .1]) { ctx.fillStyle = '#7a5530'; ctx.fillRect(x, gy - R0 * .05, R0 * .07, R0 * .07); }
 }
 /* the slide: tap it and the slime hops to the top, whooshes down the chute and lands in the pool */
 let ride2 = null, tilt = 0, tiltTo = 0, smush = 0;
@@ -1750,7 +1806,7 @@ function drawHome() {
 function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   /* wall + table */
-  if (place === 'yard') drawYard(); else if (place === 'dance') drawDance(); else drawHome();
+  if (place === 'yard') drawYard(); else if (place === 'dance') drawDance(); else if (place === 'bed') drawBedroom(); else drawHome();
 
   const c = centroid();
   let minX = 1e9, maxX = -1e9; for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); }
@@ -1843,6 +1899,7 @@ function render() {
   }
 
   if (place === 'yard') drawPoolFront();
+  if (place === 'bed') drawBedFront();
   if (shake) drawShake();
   if (splat) drawSplat();
   /* thought bubble */
@@ -1907,9 +1964,10 @@ function frame(ms) {
   col.h = (col.h + dh * (tc.rainbow ? 1 : ck) + 360) % 360; col.s += (tc.s - col.s) * ck; col.l += (tc.l - col.l) * ck;
   growth += (growthTo - growth) * (1 - Math.exp(-dt * 5)); if (dancing) danceStep(); if (ride2) slideStep(dt); else tiltTo = dancing ? dance.tilt : 0;
   tilt += (tiltTo - tilt) * (1 - Math.exp(-dt * 12)); if (Math.abs(tilt) < .002 && !tiltTo) tilt = 0; smush = Math.max(0, smush - dt * 1.5);
-  lift += ((ride2 ? ride2.lift : dancing ? dance.lift : swim ? poolGeo().lift + Math.sin(time * 2.2) * 3 : 0) - lift) * (1 - Math.exp(-dt * (ride2 ? 22 : 8)));
+  lift += ((ride2 ? ride2.lift : dancing ? dance.lift : inBed ? bedGeo().lift : swim ? poolGeo().lift + Math.sin(time * 2.2) * 3 : 0) - lift) * (1 - Math.exp(-dt * (ride2 ? 22 : 8)));
   if (place !== 'home' && (ride || match || feast)) setPlace('home');
-  shakeK += ((place === 'yard' ? .5 : shake ? .7 : 1) - shakeK) * (1 - Math.exp(-dt * 6)); R = R0 * growth * shakeK;
+  if (bedSleepAt && time > bedSleepAt) { bedSleepAt = 0; if (inBed) setSleep(true); }
+  shakeK += ((place === 'yard' || place === 'bed' ? .5 : shake ? .7 : 1) - shakeK) * (1 - Math.exp(-dt * 6)); R = R0 * growth * shakeK;
 
   acc += dt; while (acc > 1 / 120) { step(1 / 120); acc -= 1 / 120; }
 
@@ -1926,7 +1984,7 @@ function frame(ms) {
   if (asleep) {
     zClock += dt; if (zClock > 1.1) { zClock = 0; const c = centroid(); parts.push({ type: 'z', x: c.x + R * .5, y: c.y - R * .75, vx: 22, vy: -45, life: 2.2, max: 2.2, size: rand(14, 24) }); }
     if (time - sleepStart > 6) awakeT = 0;
-    if (time - sleepStart > 12) setSleep(false);
+    if (time - sleepStart > (inBed ? 40 : 12)) setSleep(false);
   } else { awakeT += dt; hungerT += dt; boredT += dt; dirtClock += dt; if (dirtClock > 35) { dirtClock = 0; addDirt(); } }
   for (let i = foam.length - 1; i >= 0; i--) if (time - foam[i].born > 4) { const q = inner(foam[i], centroid()); parts.push({ type: 'bubble', x: q.x, y: q.y, vx: rand(-30, 30), vy: rand(-140, -60), life: 1.2, max: 1.6, size: rand(5, 12), hue: 200 }); foam.splice(i, 1); }
   if (playing) {
