@@ -55,6 +55,20 @@ body.splat #tray{opacity:.3;pointer-events:none}
   display:flex;align-items:center;gap:6px;color:var(--tray);font:800 20px/1 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;max-width:calc(100% - 28px)}
 #name canvas.ic{width:24px;height:24px}
 #nameT{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#art{position:fixed;inset:0;z-index:9;background:var(--wall-deep);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:10px}
+#art[hidden]{display:none}
+#artTop{display:flex;gap:8px;align-items:center}
+#artPages{display:flex;gap:6px}
+.pg{width:54px;height:54px;border-radius:14px;border:0;padding:0;background:#fff;overflow:hidden;cursor:pointer}
+.pg canvas,#artX canvas,.sw canvas{width:100%;height:100%;display:block}
+.pg[aria-pressed=true]{outline:4px solid var(--sun)}
+#artX{width:54px;height:54px;border-radius:50%;border:0;padding:0;background:#ff6f7f;margin-left:10px;cursor:pointer;overflow:hidden}
+#artBox{position:relative;width:min(calc(100vw - 20px),calc(100vh - 210px));aspect-ratio:1;background:#fff;border-radius:22px;overflow:hidden;touch-action:none}
+#artBox canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#artLine{pointer-events:none}
+#artPal{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:min(calc(100vw - 20px),720px)}
+.sw{width:46px;height:46px;border-radius:50%;border:4px solid #fff;cursor:pointer;padding:0;overflow:hidden}
+.sw[aria-pressed=true]{outline:4px solid var(--sun);transform:scale(1.12)}
 #nameDlg{position:fixed;inset:0;z-index:10;background:rgba(10,6,40,.65);display:grid;place-items:start center;padding:18vh 16px 0}
 #nameForm{background:var(--tray);border-radius:28px;padding:16px;display:flex;gap:10px;box-shadow:0 6px 0 var(--tray-edge);max-width:100%}
 #nameIn{min-width:0;width:260px;height:60px;border:3px solid var(--tray-edge);border-radius:18px;padding:0 16px;background:#fff;color:var(--ink);
@@ -95,6 +109,7 @@ canvas.ic{width:48px;height:48px;pointer-events:none}
 <button id="mute" aria-label="Sound" aria-pressed="true"></button>
 <div id="hud"><button id="path" aria-label="Rewards"><span id="star"></span><span id="bar"><span id="fill"></span></span><span id="next"></span></button><div id="coins" aria-label="Coins"><span id="coinI"></span><span id="coinN">0</span></div></div>
 <button id="name" aria-label="Change name"><span id="nameI"></span><span id="nameT">Gloop</span></button>
+<div id="art" hidden><div id="artTop"><div id="artPages"></div><button id="artX" type="button" aria-label="Close coloring"></button></div><div id="artBox"><canvas id="artPaint" width="600" height="600"></canvas><canvas id="artLine" width="600" height="600"></canvas></div><div id="artPal"></div></div>
 <div id="nameDlg" hidden><form id="nameForm"><input id="nameIn" type="text" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Name"><button id="nameOk" type="submit" aria-label="Save name"></button></form></div>
 <div id="panel" hidden><div id="road"></div></div>
 <div id="tray">
@@ -140,7 +155,7 @@ const LABELS = {
   colors: 'Colors', mixins: 'Mix-ins', snacks: 'Snacks', hats: 'Hats', care: 'Care', costumes: 'Animal costumes',
   cat: 'Cat costume', bear: 'Bear costume', tiger: 'Tiger costume', unicorn: 'Unicorn costume', dino: 'Dinosaur costume', bee: 'Bee costume', dragon: 'Dragon costume',
   sprinkle: 'Sprinkles', icecream: 'Ice cream', pizza: 'Pizza', tophat: 'Top hat', cap: 'Cap', bunny: 'Bunny ears',
-  mustache: 'Mustache', glasses: 'Glasses', shades: 'Sunglasses', merge: 'Slime merge game', match: 'Funny faces matching game', eatit: 'Eat It game', photo: 'Make a slime from a photo', ride: 'Merry-go-round game',
+  mustache: 'Mustache', glasses: 'Glasses', shades: 'Sunglasses', merge: 'Slime merge game', match: 'Funny faces matching game', eatit: 'Eat It game', coloring: 'Coloring pages', photo: 'Make a slime from a photo', ride: 'Merry-go-round game',
   sponge: 'Bath sponge', moon: 'Bedtime', game: 'Bubble pop game',
   glitter: 'Glitter', bead: 'Beads', star: 'Stars', heart: 'Hearts', wash: 'Wash out mix-ins',
   strawberry: 'Strawberry', cookie: 'Cookie', donut: 'Donut', carrot: 'Carrot', melon: 'Watermelon',
@@ -312,6 +327,11 @@ function draw(kind, c, s, hue) {
       break;
     case 'check': c.strokeStyle = '#2a2352'; c.lineWidth = s * .14; c.beginPath(); c.moveTo(-s * .3, 0); c.lineTo(-s * .08, s * .24); c.lineTo(s * .32, -s * .24); c.stroke(); break;
     case 'costumes': drawCostumeIcon(c, 'cat', s); break;
+    case 'coloring':
+      c.lineWidth = s * .06; c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#2a2352'; c.beginPath(); c.moveTo(-s * .4, s * .3); c.bezierCurveTo(-s * .42, -s * .3, s * .22, -s * .3, s * .2, s * .3); c.closePath(); c.fillStyle = '#fff'; c.fill(); c.stroke();
+      dot(c, -s * .2, s * .05, s * .035, '#2a2352'); dot(c, 0, s * .05, s * .035, '#2a2352');
+      c.save(); c.translate(s * .22, -s * .08); c.rotate(.7); rr(c, -s * .08, -s * .32, s * .16, s * .46, s * .03); c.fillStyle = '#ff5468'; c.fill(); c.beginPath(); c.moveTo(-s * .08, s * .14); c.lineTo(0, s * .3); c.lineTo(s * .08, s * .14); c.closePath(); c.fillStyle = '#ffb3bd'; c.fill(); c.restore();
+      break;
     case 'eatit':
       dot(c, 0, 0, s * .42, '#7be36b'); c.beginPath(); c.ellipse(0, s * .08, s * .29, s * .24, 0, 0, TAU); c.fillStyle = '#3a1230'; c.fill();
       c.save(); c.clip(); dot(c, 0, s * .3, s * .16, '#ff7a9c'); c.restore(); c.fillStyle = '#fff'; c.fillRect(-s * .12, -s * .16, s * .09, s * .1); c.fillRect(s * .03, -s * .16, s * .09, s * .1);
@@ -1095,6 +1115,7 @@ function buildItems() {
     ma.addEventListener('click', () => setMatch(!match)); itemsEl.appendChild(ma);
     const ea = btn('item', LABELS.eatit, iconCanvas('eatit')); ea.id = 'care-eat'; ea.setAttribute('aria-pressed', String(!!feast));
     ea.addEventListener('click', () => setEat(!feast)); itemsEl.appendChild(ea); named(ea, 'Eat It');
+    const co = btn('item', LABELS.coloring, iconCanvas('coloring')); co.id = 'care-color'; co.addEventListener('click', artOpen); itemsEl.appendChild(co); named(co, 'Coloring');
     named(ga, 'Bubble Pop'); named(me, 'Slime Merge'); named(ri, 'Merry-Go-Round'); named(ma, 'Funny Faces');
   }
   if (state.tab === 'hats') {
@@ -1129,6 +1150,114 @@ function wash() {
 const muteBtn = document.getElementById('mute');
 function buildMute() { muteBtn.textContent = ''; muteBtn.appendChild(iconCanvas(state.muted ? 'soundOff' : 'soundOn')); muteBtn.setAttribute('aria-pressed', String(!state.muted)); }
 muteBtn.addEventListener('click', () => { state.muted = !state.muted; save(); buildMute(); sfx.pop(); });
+
+/* ---------- coloring pages: tap a space to fill it, or rub a finger to color like a crayon ---------- */
+const ART = 600, PAGES = 6, ART_KEY = KEY + '-art-';
+const INKS = ['#ff5468', '#ff8fc0', '#ffa23d', '#ffd54a', '#7be36b', '#2fb37a', '#4ac3ff', '#3f6bff', '#b07bff', '#8a5a3c', '#2a2352', '#9aa3b5'];
+const artEl = document.getElementById('art'), artPaint = document.getElementById('artPaint'), pc = artPaint.getContext('2d', { willReadFrequently: true }), lc = document.getElementById('artLine').getContext('2d');
+let artPage = 0, artInk = INKS[0], artWall = null, artDirty = false, artBuilt = false, artXpAt = 0; const artPtrs = new Map();
+function pageArt(c, i) {
+  c.lineWidth = 8; c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#2a2352';
+  const cut = () => { c.save(); c.globalCompositeOperation = 'destination-out'; c.fill(); c.restore(); c.stroke(); };
+  const at = (x, y, fn) => { c.save(); c.translate(x, y); fn(); c.restore(); };
+  const ground = y => { c.beginPath(); c.moveTo(-20, y); c.lineTo(620, y); c.stroke(); };
+  const body = (x, y, r) => { c.beginPath(); c.moveTo(x - r * 1.1, y); c.bezierCurveTo(x - r * 1.15, y - r * 1.35, x + r * 1.15, y - r * 1.35, x + r * 1.1, y); c.quadraticCurveTo(x + r * 1.12, y + r * .16, x + r * .9, y + r * .16); c.lineTo(x - r * .9, y + r * .16); c.quadraticCurveTo(x - r * 1.12, y + r * .16, x - r * 1.1, y); c.closePath(); cut(); };
+  const circ = (x, y, r) => { c.beginPath(); c.arc(x, y, r, 0, TAU); cut(); };
+  const face = (x, y, r) => {
+    const fy = y - r * .5;
+    for (const d of [-1, 1]) { c.beginPath(); c.ellipse(x + d * r * .32, fy, r * .1, r * .13, 0, 0, TAU); c.stroke(); c.beginPath(); c.ellipse(x + d * r * .62, fy + r * .22, r * .12, r * .07, 0, 0, TAU); c.stroke(); }
+    c.beginPath(); c.arc(x, fy + r * .16, r * .17, 0, Math.PI); c.closePath(); c.stroke();
+  };
+  const star = (x, y, z) => at(x, y, () => { starPath(c, z, 5, .22); cut(); });
+  const heart = (x, y, z) => at(x, y, () => { heartPath(c, z); cut(); });
+  const tri = (x, y, w, h, a) => at(x, y, () => { c.rotate(a || 0); c.beginPath(); c.moveTo(-w, 0); c.lineTo(0, -h); c.lineTo(w, 0); c.closePath(); cut(); });
+  if (i === 0) { ground(450); body(300, 450, 200); face(300, 450, 200); star(90, 120, 110); star(500, 90, 80); star(520, 250, 60); star(110, 280, 50); }
+  if (i === 1) {
+    ground(460); c.beginPath(); c.moveTo(470, 440); c.bezierCurveTo(600, 420, 590, 250, 500, 250); c.bezierCurveTo(470, 250, 470, 290, 500, 290); c.bezierCurveTo(545, 300, 540, 390, 470, 390); c.closePath(); cut();
+    tri(190, 300, 60, 130, -.35); tri(190, 296, 30, 75, -.35); tri(410, 300, 60, 130, .35); tri(410, 296, 30, 75, .35);
+    body(300, 460, 195); face(300, 460, 195); tri(300, 372, 16, -18);
+    for (const d of [-1, 1]) for (const k of [-1, 0, 1]) { c.beginPath(); c.moveTo(300 + d * 95, 395 + k * 4); c.lineTo(300 + d * 175, 395 + k * 28); c.stroke(); }
+  }
+  if (i === 2) {
+    ground(470); body(300, 470, 195); face(300, 470, 195);
+    c.beginPath(); c.moveTo(200, 300); c.lineTo(185, 170); c.lineTo(250, 235); c.lineTo(300, 140); c.lineTo(350, 235); c.lineTo(415, 170); c.lineTo(400, 300); c.closePath(); cut();
+    circ(300, 255, 20); circ(240, 270, 13); circ(360, 270, 13); heart(80, 110, 80); heart(520, 100, 100); heart(540, 300, 60); heart(70, 300, 50);
+  }
+  if (i === 3) {
+    ground(470);
+    for (const d of [-1, 1]) { c.beginPath(); c.moveTo(300 + d * 150, 380); c.lineTo(300 + d * 290, 190); c.lineTo(300 + d * 270, 330); c.lineTo(300 + d * 250, 290); c.lineTo(300 + d * 230, 380); c.lineTo(300 + d * 200, 340); c.closePath(); cut(); }
+    for (const k of [-2, -1, 0, 1, 2]) tri(300 + k * 55, 285 + Math.abs(k) * 14, 26, 60, k * .22);
+    tri(205, 300, 28, 95, -.5); tri(395, 300, 28, 95, .5);
+    body(300, 470, 195); c.beginPath(); c.ellipse(300, 470, 120, 70, 0, Math.PI, TAU); c.stroke(); face(300, 470, 195);
+    tri(278, 404, 9, -20); tri(322, 404, 9, -20);
+    c.beginPath(); c.moveTo(470, 130); c.bezierCurveTo(540, 60, 560, 130, 520, 150); c.bezierCurveTo(580, 150, 560, 230, 480, 200); c.bezierCurveTo(440, 185, 440, 150, 470, 130); c.closePath(); cut();
+  }
+  if (i === 4) {
+    ground(470);
+    for (const d of [-1, 1]) { c.beginPath(); c.ellipse(300 + d * 75, 190, 42, 130, d * .2, 0, TAU); cut(); c.beginPath(); c.ellipse(300 + d * 75, 200, 18, 85, d * .2, 0, TAU); c.stroke(); }
+    body(300, 470, 190); face(300, 470, 190);
+    c.beginPath(); c.moveTo(530, 470); c.lineTo(530, 330); c.stroke(); c.beginPath(); c.ellipse(560, 420, 30, 14, -.5, 0, TAU); cut();
+    for (let k = 0; k < 5; k++) circ(530 + Math.cos(k / 5 * TAU) * 34, 300 + Math.sin(k / 5 * TAU) * 34, 24); circ(530, 300, 20);
+  }
+  if (i === 5) {
+    ground(480); circ(110, 110, 60); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; c.beginPath(); c.moveTo(110 + Math.cos(a) * 78, 110 + Math.sin(a) * 78); c.lineTo(110 + Math.cos(a) * 104, 110 + Math.sin(a) * 104); c.stroke(); }
+    circ(420, 110, 40); circ(470, 95, 52); circ(525, 115, 38); c.beginPath(); c.moveTo(385, 110); c.lineTo(385, 150); c.lineTo(560, 150); c.lineTo(560, 115); c.lineTo(385, 110); c.closePath(); c.save(); c.globalCompositeOperation = 'destination-out'; c.fill(); c.restore(); c.beginPath(); c.moveTo(390, 150); c.lineTo(555, 150); c.stroke();
+    body(230, 480, 175); face(230, 480, 175); body(480, 480, 85); face(480, 480, 85); heart(400, 250, 50);
+  }
+}
+function artSave() { if (!artDirty) return; artDirty = false; try { localStorage.setItem(ART_KEY + artPage, artPaint.toDataURL('image/png')); } catch (e) {} }
+function artLoad(i) {
+  artSave(); artPage = i; artPtrs.clear();
+  lc.clearRect(0, 0, ART, ART); pageArt(lc, i); artWall = lc.getImageData(0, 0, ART, ART).data;
+  pc.clearRect(0, 0, ART, ART);
+  let saved = null; try { saved = localStorage.getItem(ART_KEY + i); } catch (e) {}
+  if (saved) { const im = new Image(); im.onload = () => { if (artPage === i && !artDirty) pc.drawImage(im, 0, 0); }; im.src = saved; }
+  document.querySelectorAll('.pg').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
+}
+function artPick(ink) { artInk = ink; document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ink === String(ink)))); }
+function artBuild() {
+  artBuilt = true;
+  const pages = document.getElementById('artPages'), pal = document.getElementById('artPal');
+  for (let i = 0; i < PAGES; i++) {
+    const t = document.createElement('canvas'); t.width = t.height = 108; const tc = t.getContext('2d'); tc.scale(.18, .18); pageArt(tc, i);
+    const b = btn('pg', 'Coloring page ' + (i + 1), t); b.addEventListener('click', () => { artLoad(i); sfx.pop(); }); pages.appendChild(b);
+  }
+  for (const ink of INKS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.style.background = ink; b.dataset.ink = ink; b.setAttribute('aria-label', 'Color'); b.addEventListener('click', () => { artPick(ink); sfx.pop(); }); pal.appendChild(b); }
+  const ec = document.createElement('canvas'); ec.width = ec.height = 92; const e = ec.getContext('2d'); e.translate(46, 46); e.rotate(-.6); rr(e, -30, -15, 60, 30, 7); e.fillStyle = '#ff9ec8'; e.fill(); e.fillStyle = '#6aa8ff'; e.fillRect(-30, -15, 22, 30);
+  const er = btn('sw', 'Eraser', ec); er.style.background = '#fff'; er.dataset.ink = 'null'; er.addEventListener('click', () => { artPick(null); sfx.pop(); }); pal.appendChild(er);
+  const xc = document.createElement('canvas'); xc.width = xc.height = 108; const x = xc.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 12; x.lineCap = 'round'; x.beginPath(); x.moveTo(36, 36); x.lineTo(72, 72); x.moveTo(72, 36); x.lineTo(36, 72); x.stroke();
+  const xb = document.getElementById('artX'); xb.appendChild(xc); xb.addEventListener('click', () => { artSave(); artEl.hidden = true; sfx.pop(); boredT = 0; });
+  artPick(artInk);
+}
+function artOpen() { if (!artBuilt) artBuild(); artEl.hidden = false; artDirty = false; artLoad(artPage); sfx.pop(); }
+function artFill(x0, y0) {
+  x0 |= 0; y0 |= 0; if (x0 < 0 || y0 < 0 || x0 >= ART || y0 >= ART) return;
+  const wall = i => artWall[i * 4 + 3] > 90; let start = y0 * ART + x0;
+  if (wall(start)) { start = -1; for (const [dx, dy] of [[0, -9], [0, 9], [-9, 0], [9, 0], [-7, -7], [7, -7], [-7, 7], [7, 7]]) { const x = x0 + dx, y = y0 + dy; if (x >= 0 && y >= 0 && x < ART && y < ART && !wall(y * ART + x)) { start = y * ART + x; break; } } if (start < 0) return; } /* a tap that lands on an outline colors the space beside it */
+  const img = pc.getImageData(0, 0, ART, ART), d = img.data, seen = new Uint8Array(ART * ART), stack = [start];
+  const n = artInk ? parseInt(artInk.slice(1), 16) : 0, put = i => { const o = i * 4; if (!artInk) d[o + 3] = 0; else { d[o] = n >> 16; d[o + 1] = n >> 8 & 255; d[o + 2] = n & 255; d[o + 3] = 255; } };
+  const around = (i, fn) => { const x = i % ART; if (x > 0) fn(i - 1); if (x < ART - 1) fn(i + 1); if (i >= ART) fn(i - ART); if (i < ART * (ART - 1)) fn(i + ART); };
+  let ring = []; seen[start] = 1;
+  while (stack.length) { const i = stack.pop(); put(i); around(i, j => { if (seen[j]) return; seen[j] = 1; (wall(j) ? ring : stack).push(j); }); }
+  for (let k = 0; k < 4; k++) { const next = []; for (const i of ring) { put(i); around(i, j => { if (!seen[j] && wall(j)) { seen[j] = 1; next.push(j); } }); } ring = next; } /* tuck the color under the outline */
+  pc.putImageData(img, 0, 0);
+}
+function artXY(e) { const r = artPaint.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * ART, y: (e.clientY - r.top) / r.height * ART }; }
+artPaint.addEventListener('pointerdown', e => { audio(); const q = artXY(e); artPtrs.set(e.pointerId, { x: q.x, y: q.y, drawn: false }); try { artPaint.setPointerCapture(e.pointerId); } catch (err) {} });
+artPaint.addEventListener('pointermove', e => {
+  const f = artPtrs.get(e.pointerId); if (!f) return; const q = artXY(e);
+  if (!f.drawn && Math.hypot(q.x - f.x, q.y - f.y) < 12) return;
+  pc.save(); pc.globalCompositeOperation = artInk ? 'source-over' : 'destination-out'; pc.strokeStyle = artInk || '#000'; pc.lineWidth = 30; pc.lineCap = pc.lineJoin = 'round';
+  pc.beginPath(); pc.moveTo(f.x, f.y); pc.lineTo(q.x, q.y); pc.stroke(); pc.restore();
+  f.x = q.x; f.y = q.y; f.drawn = true; artDirty = true;
+});
+function artUp(e) {
+  const f = artPtrs.get(e.pointerId); if (!f) return; artPtrs.delete(e.pointerId);
+  if (!f.drawn && e.type === 'pointerup') { artFill(f.x, f.y); artDirty = true; sfx.pop(); }
+  if (time > artXpAt) { artXpAt = time + 2; gainXP(1); }
+  if (!artPtrs.size) artSave();
+}
+artPaint.addEventListener('pointerup', artUp); artPaint.addEventListener('pointercancel', artUp);
 
 /* ---------- render ---------- */
 function blobPath() {
