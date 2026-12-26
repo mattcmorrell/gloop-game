@@ -1116,6 +1116,8 @@ cv.addEventListener('pointerdown', e => {
   }
   const nd = need();
   if (nd) { const tp = thoughtPos(); if (Math.hypot(tp.x - e.clientX, tp.y - e.clientY) < tp.r + 10) { state.tab = nd === 'strawberry' ? 'snacks' : 'care'; save(); buildTabs(); buildItems(); sfx.pop(); return; } }
+  if (place === 'yard' && ride2) return;
+  if (place === 'yard' && !inside(e.clientX, e.clientY) && overSlide(e.clientX, e.clientY)) { startSlide(); return; }
   if (place === 'yard') { const over = overPool(e.clientX, e.clientY), on = inside(e.clientX, e.clientY); if (!swim && over && !on) { setSwim(true); return; } if (swim && !on && !over) { setSwim(false); return; } if (swim && on) splashAt(e.clientX, 5); }
   if (!inside(e.clientX, e.clientY)) return;
   if (asleep) { setSleep(false); return; }
@@ -1289,7 +1291,7 @@ muteBtn.addEventListener('click', () => { state.muted = !state.muted; save(); bu
 /* ---------- smoothies: drop snacks in the blender, tap it to blend, and the slime drinks it and turns that color for a bit ---------- */
 const SIP = { strawberry: [255, 77, 109], cookie: [201, 138, 75], donut: [255, 143, 192], carrot: [255, 138, 42], melon: [255, 110, 130], icecream: [255, 236, 200], pizza: [242, 170, 60] };
 let shake = null, shakeK = 1, tintUntil = 0, tintC = { h: 0, s: 0, l: 0 };
-function homeX() { return swim ? poolGeo().x : place === 'yard' ? Math.max(R0 * .56 + 10, W * .22) : W / 2 - (shake ? Math.min(W * .15, 160) : 0); }
+function homeX() { return ride2 ? ride2.x : swim ? poolGeo().x : place === 'yard' ? Math.max(R0 * .56 + 10, W * .22) : W / 2 - (shake ? Math.min(W * .15, 160) : 0); }
 function blenderGeo() { const h = clamp(groundY * .45, 150, 320), w = h * .5; return { x: W - Math.max(w * .95, W * .13), y: groundY + 2, w, h }; }
 function setShake(v) {
   if (!!shake === v) return;
@@ -1536,7 +1538,7 @@ let place = 'home', swim = false, lift = 0;
 const goBtn = document.getElementById('go'); goBtn.appendChild(iconCanvas('arrow'));
 goBtn.addEventListener('click', () => { setPlace(place === 'yard' ? 'home' : 'yard'); sfx.pop(); });
 function setPlace(v) {
-  if (place === v) return; if (swim) setSwim(false);
+  if (place === v) return; ride2 = null; if (swim) setSwim(false);
   if (v === 'yard') { if (feast) setEat(false); if (match) setMatch(false); if (ride) setRide(false); }
   place = v; cx = homeX(); goBtn.classList.toggle('back', v === 'yard'); goBtn.setAttribute('aria-label', v === 'yard' ? 'Go back home' : 'Go to the backyard'); wobble(200);
 }
@@ -1550,6 +1552,40 @@ function setSwim(v) {
   if (v) { joyUntil = time + 2.5; splashAt(g.x, 22); if (state.dirt.length) { gainXP(3 * state.dirt.length); state.dirt = []; save(); sfx.sparkle(); } else gainXP(3); }
   else { splashAt(g.x, 8); sfx.boing(); }
 }
+/* the slide: tap it and the slime hops to the top, whooshes down the chute and lands in the pool */
+let ride2 = null;
+function slideGeo() { const g = poolGeo(), h = Math.min(R0 * .85, groundY * .45), x0 = Math.min(W * .5, g.x - g.rx - 40), x2 = g.x - g.rx * .7; return { x0, h, x1: x0 + (x2 - x0) * .45, h1: h * .22, x2, h2: g.ph + 8, pw: R0 * .3 }; }
+function slideAt(u) { const q = slideGeo(), v = 1 - u; return { x: v * v * q.x0 + 2 * v * u * q.x1 + u * u * q.x2, lift: v * v * q.h + 2 * v * u * q.h1 + u * u * q.h2 }; }
+function overSlide(x, y) { const q = slideGeo(); return x > q.x0 - q.pw - R0 * .35 && x < q.x0 + (q.x2 - q.x0) * .8 && y > groundY - q.h - 70 && y < groundY + 10 && !(overPool(x, y) && x > q.x1); }
+function startSlide() {
+  if (ride2) return; if (asleep) setSleep(false); if (swim) { swim = false; } grabs.clear();
+  ride2 = { t: 0, x: cx, lift, fromX: cx, fromLift: lift }; boredT = 0; sfx.boing(); tone('sine', 500, 1100, .35, .1, .1); tone('sine', 1200, 420, .8, .1, .85);
+}
+function slideStep(dt) {
+  const r = ride2, q = slideGeo(); r.t += dt;
+  if (r.t < .5) { const k = r.t / .5, e = k * k * (3 - 2 * k); r.x = r.fromX + (q.x0 - q.pw * .5 - r.fromX) * e; r.lift = r.fromLift + (q.h - r.fromLift) * e + Math.sin(k * Math.PI) * R0 * .3; }
+  else if (r.t < .85) { r.x = q.x0 - q.pw * .5; r.lift = q.h; joyUntil = time + 2.5; }
+  else if (r.t < 1.75) { const u = Math.pow((r.t - .85) / .9, 1.7), a = slideAt(u); r.x = a.x; r.lift = a.lift; }
+  else { ride2 = null; gainXP(4); setSwim(true); return; }
+  cx = r.x;
+}
+function drawSlide() {
+  const q = slideGeo(), top = groundY - q.h, red = '#ff5468', dark = '#d93a52';
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  /* legs and ladder */
+  ctx.strokeStyle = dark; ctx.lineWidth = Math.max(5, R0 * .035); ctx.beginPath(); ctx.moveTo(q.x0 - 4, top); ctx.lineTo(q.x0 + R0 * .08, groundY + 4); ctx.moveTo(q.x0 - q.pw * .5, top); ctx.lineTo(q.x0 - q.pw * .5, groundY + 4); ctx.stroke();
+  const lx = q.x0 - q.pw - R0 * .28; ctx.strokeStyle = '#ffc83d'; ctx.lineWidth = Math.max(5, R0 * .03);
+  for (const o of [0, R0 * .14]) { ctx.beginPath(); ctx.moveTo(lx + o, groundY + 4); ctx.lineTo(q.x0 - q.pw + o, top); ctx.stroke(); }
+  for (let i = 1; i < 6; i++) { const k = i / 6, x = lx + (q.x0 - q.pw - lx) * k, y = groundY + 4 + (top - groundY - 4) * k; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + R0 * .14, y); ctx.stroke(); }
+  /* chute */
+  const chute = () => { ctx.beginPath(); ctx.moveTo(q.x0, top); ctx.quadraticCurveTo(q.x1, groundY - q.h1, q.x2, groundY - q.h2); ctx.stroke(); };
+  ctx.lineWidth = R0 * .13; ctx.strokeStyle = '#2f9fe0'; chute(); ctx.lineWidth = R0 * .08; ctx.strokeStyle = '#6fd0ff'; chute();
+  ctx.save(); ctx.translate(0, -R0 * .025); ctx.lineWidth = R0 * .018; ctx.strokeStyle = 'rgba(255,255,255,.7)'; chute(); ctx.restore();
+  /* platform and rails */
+  rr(ctx, q.x0 - q.pw - 6, top - R0 * .03, q.pw + 12, R0 * .07, R0 * .02); ctx.fillStyle = red; ctx.fill();
+  ctx.strokeStyle = red; ctx.lineWidth = Math.max(4, R0 * .028); ctx.beginPath(); ctx.moveTo(q.x0 - q.pw, top); ctx.lineTo(q.x0 - q.pw, top - R0 * .32); ctx.lineTo(q.x0, top - R0 * .32); ctx.lineTo(q.x0, top); ctx.stroke();
+  dot(ctx, q.x0 - q.pw * .5, top - R0 * .4, R0 * .05, '#ffc83d'); ctx.beginPath(); ctx.moveTo(q.x0 - q.pw * .5, top - R0 * .32); ctx.lineTo(q.x0 - q.pw * .5, top - R0 * .4); ctx.stroke();
+}
 function drawYard() {
   const fy = groundY - R0 * .12, g = poolGeo();
   const sky = ctx.createLinearGradient(0, 0, 0, fy); sky.addColorStop(0, '#5db8ff'); sky.addColorStop(1, '#cfeeff'); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
@@ -1557,7 +1593,7 @@ function drawYard() {
   for (const [k, y, z] of [[.0, .3, 1], [.45, .16, .7], [.8, .38, .85]]) { const x = ((k * W + time * 6 * z) % (W + 240)) - 120, u = Math.min(W, fy) * .07 * z; for (const [dx, dy, r] of [[-1, .15, .8], [0, -.2, 1.1], [1, .15, .8], [0, .3, 1]]) dot(ctx, x + dx * u, fy * y + dy * u, r * u, 'rgba(255,255,255,.92)'); }
   ctx.fillStyle = '#8fd67a'; ctx.beginPath(); ctx.ellipse(W * .25, fy + 10, W * .45, fy * .2, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#7ccb68'; ctx.beginPath(); ctx.ellipse(W * .8, fy + 10, W * .4, fy * .15, 0, 0, TAU); ctx.fill();
   /* tree */
-  const tx = W * .5, tu = Math.min(fy * .5, W * .2);
+  const tx = W * .3, tu = Math.min(fy * .5, W * .2);
   ctx.fillStyle = '#9a6a3f'; rr(ctx, tx - tu * .09, fy - tu * .7, tu * .18, tu * .72, tu * .05); ctx.fill();
   for (const [dx, dy, r, c2] of [[-.25, -.8, .3, '#3fae5e'], [.25, -.82, .3, '#3fae5e'], [0, -1.05, .36, '#4cc26c'], [0, -.75, .3, '#4cc26c']]) dot(ctx, tx + dx * tu, fy + dy * tu, r * tu, c2);
   for (const [dx, dy] of [[-.2, -.85], [.18, -1], [.05, -.7]]) dot(ctx, tx + dx * tu, fy + dy * tu, tu * .045, '#ff5468');
@@ -1568,6 +1604,7 @@ function drawYard() {
   /* grass */
   ctx.fillStyle = '#6cc04a'; ctx.fillRect(0, fy, W, H); ctx.fillStyle = '#5aad3c';
   for (const d of wallDots) if (d.k < .5) { const x = d.x, y = fy + 10 + d.k * 2 * (H - fy); ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.lineTo(x - 3, y - 9); ctx.lineTo(x, y); ctx.lineTo(x + 3, y - 11); ctx.lineTo(x + 6, y); ctx.closePath(); ctx.fill(); }
+  drawSlide();
   /* pool: back wall, rim and water (the front wall is drawn over the slime) */
   const band = ['#ff6f9f', '#fff3dc', '#4ac3ff'];
   ctx.beginPath(); ctx.ellipse(g.x, g.wy, g.rx, g.ry * 1.6, 0, Math.PI, TAU); ctx.fillStyle = '#ff6f9f'; ctx.fill();
@@ -1792,7 +1829,8 @@ function frame(ms) {
   const th = tc.rainbow ? (time * 40) % 360 : tc.h;
   let dh = ((th - col.h + 540) % 360) - 180; const ck = 1 - Math.exp(-dt * 6);
   col.h = (col.h + dh * (tc.rainbow ? 1 : ck) + 360) % 360; col.s += (tc.s - col.s) * ck; col.l += (tc.l - col.l) * ck;
-  growth += (growthTo - growth) * (1 - Math.exp(-dt * 5)); lift += ((swim ? poolGeo().lift + Math.sin(time * 2.2) * 3 : 0) - lift) * (1 - Math.exp(-dt * 8));
+  growth += (growthTo - growth) * (1 - Math.exp(-dt * 5)); if (ride2) slideStep(dt);
+  lift += ((ride2 ? ride2.lift : swim ? poolGeo().lift + Math.sin(time * 2.2) * 3 : 0) - lift) * (1 - Math.exp(-dt * (ride2 ? 22 : 8)));
   if (place === 'yard' && (ride || match || feast)) setPlace('home');
   shakeK += ((place === 'yard' ? .5 : shake ? .7 : 1) - shakeK) * (1 - Math.exp(-dt * 6)); R = R0 * growth * shakeK;
 
