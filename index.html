@@ -453,7 +453,18 @@ const sfx = {
   squish: () => tone('sine', rand(240, 330), 85, .17, .3),
   boing: () => { tone('sine', 130, 440, .08, .22); tone('sine', 440, 110, .32, .2, .08); },
   chomp: () => { for (let i = 0; i < 3; i++) tone('square', 190, 110, .07, .07, i * .2); },
-  burp: () => { tone('sawtooth', 135, 52, .5, .16); tone('sine', 90, 45, .5, .25); },
+  /* pitched high enough for a tablet speaker, with a fast rattle so it croaks like a real burp */
+  burp: () => {
+    const a = audio(); if (!a) return;
+    try {
+      const t = a.currentTime, o = a.createOscillator(), g = a.createGain(), rattle = a.createOscillator(), depth = a.createGain(), f = a.createBiquadFilter();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(190, t); o.frequency.linearRampToValueAtTime(330, t + .12); o.frequency.exponentialRampToValueAtTime(140, t + .6);
+      f.type = 'lowpass'; f.frequency.setValueAtTime(1400, t); f.frequency.exponentialRampToValueAtTime(500, t + .6); f.Q.value = 5;
+      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.3, t + .04); g.gain.setValueAtTime(.3, t + .4); g.gain.exponentialRampToValueAtTime(.0001, t + .62);
+      rattle.type = 'square'; rattle.frequency.setValueAtTime(34, t); rattle.frequency.linearRampToValueAtTime(22, t + .6); depth.gain.value = .22; rattle.connect(depth); depth.connect(g.gain);
+      o.connect(f); f.connect(g); g.connect(a.destination); o.start(t); rattle.start(t); o.stop(t + .66); rattle.stop(t + .66);
+    } catch (e) {}
+  },
   pop: () => tone('sine', 520, 1050, .08, .16),
   sparkle: () => { for (let i = 0; i < 4; i++) tone('triangle', 1100 + i * 260, 1500 + i * 260, .1, .06, i * .05); },
   splash: () => { for (let i = 0; i < 5; i++) tone('sine', rand(500, 900), rand(1000, 1600), .07, .08, i * .06); },
