@@ -116,13 +116,23 @@ canvas.ic{width:48px;height:48px;pointer-events:none}
 #go.back{right:auto;left:14px;top:128px}
 #go.back canvas{transform:scaleX(-1)}
 #go canvas{width:34px;height:34px}
-body.splat #go{opacity:.3;pointer-events:none}
+body.splat #go,body.splat #go2,body.splat #danceBtn{opacity:.3;pointer-events:none}
+#go2{position:fixed;top:76px;right:14px;z-index:3;width:56px;height:56px;border:0;padding:0;border-radius:50%;background:#ff8fc0;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+#go2.back{right:auto;left:14px;top:128px}
+#go2.back canvas{transform:scaleX(-1)}
+#go2 canvas{width:34px;height:34px}
+#danceBtn{position:fixed;left:14px;top:128px;z-index:3;width:72px;height:72px;border:0;padding:0;border-radius:50%;background:#ff5d9e;cursor:pointer;display:grid;place-items:center;box-shadow:0 5px 0 rgba(0,0,0,.3)}
+#danceBtn[aria-pressed=true]{background:var(--sun)}
+#danceBtn canvas{width:46px;height:46px}
+#go[hidden],#go2[hidden],#danceBtn[hidden]{display:none}
 @media (max-width:420px){.item{width:58px;height:58px}.tab{width:46px}#tabs{gap:4px;padding-left:12px}}
 </style>
 </head>
 <body>
 <canvas id="stage" aria-label="Gloop the slime. Touch to squish and stretch."></canvas>
 <button id="go" type="button" aria-label="Go to the backyard"></button>
+<button id="go2" type="button" class="back" aria-label="Go to the dance room"></button>
+<button id="danceBtn" type="button" aria-label="Dance" aria-pressed="false" hidden></button>
 <button id="mute" aria-label="Sound" aria-pressed="true"></button>
 <div id="hud"><button id="path" aria-label="Rewards"><span id="star"></span><span id="bar"><span id="fill"></span></span><span id="next"></span></button><div id="coins" aria-label="Coins"><span id="coinI"></span><span id="coinN">0</span></div></div>
 <button id="name" aria-label="Change name"><span id="nameI"></span><span id="nameT">Gloop</span></button>
@@ -390,6 +400,7 @@ function draw(kind, c, s, hue) {
       starPath(c, s * .42, 5, .22); c.fillStyle = '#ffc83d'; c.fill(); dot(c, -s * .22, -s * .22, s * .06, '#fff');
       break;
     case 'hats': draw('cone', c, s); break;
+    case 'note': c.fillStyle = c.strokeStyle = '#fff'; c.lineWidth = s * .09; c.lineCap = c.lineJoin = 'round'; for (const x of [-.2, .28]) { c.beginPath(); c.ellipse(x * s - s * .08, s * .28 - (x > 0 ? s * .08 : 0), s * .14, s * .1, -.4, 0, TAU); c.fill(); } c.beginPath(); c.moveTo(-s * .16, s * .26); c.lineTo(-s * .16, -s * .26); c.lineTo(s * .32, -s * .36); c.lineTo(s * .32, s * .18); c.stroke(); c.beginPath(); c.moveTo(-s * .16, -s * .14); c.lineTo(s * .32, -s * .24); c.stroke(); break;
     case 'arrow': c.strokeStyle = '#2a2352'; c.lineWidth = s * .16; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(-s * .32, 0); c.lineTo(s * .32, 0); c.moveTo(s * .04, -s * .28); c.lineTo(s * .32, 0); c.lineTo(s * .04, s * .28); c.stroke(); break;
     case 'soundOn': case 'soundOff':
       c.fillStyle = '#fff3dc'; c.beginPath(); c.moveTo(-s * .42, -s * .13); c.lineTo(-s * .2, -s * .13); c.lineTo(s * .04, -s * .36); c.lineTo(s * .04, s * .36); c.lineTo(-s * .2, s * .13); c.lineTo(-s * .42, s * .13); c.closePath(); c.fill();
@@ -1542,8 +1553,10 @@ const goBtn = document.getElementById('go'); goBtn.appendChild(iconCanvas('arrow
 goBtn.addEventListener('click', () => { setPlace(place === 'yard' ? 'home' : 'yard'); sfx.pop(); });
 function setPlace(v) {
   if (place === v) return; ride2 = null; if (swim) setSwim(false);
-  if (v === 'yard') { if (feast) setEat(false); if (match) setMatch(false); if (ride) setRide(false); }
+  if (dancing) setDance(false);
+  if (v !== 'home') { if (feast) setEat(false); if (match) setMatch(false); if (ride) setRide(false); }
   place = v; cx = homeX(); goBtn.classList.toggle('back', v === 'yard'); goBtn.setAttribute('aria-label', v === 'yard' ? 'Go back home' : 'Go to the backyard'); wobble(200);
+  goBtn.hidden = v === 'dance'; go2.hidden = v === 'yard'; go2.classList.toggle('back', v !== 'dance'); go2.setAttribute('aria-label', v === 'dance' ? 'Go back home' : 'Go to the dance room'); danceBtn.hidden = v !== 'dance';
 }
 function poolGeo() { const rx = Math.min(R0 * .75, W * .26), ry = rx * .1, ph = R0 * .15; return { x: W - rx - Math.max(14, W * .04), rx, ry, ph, wy: groundY - ph, lift: (ph - ry) * .5 }; }
 function overPool(x, y) { const g = poolGeo(); return Math.abs(x - g.x) < g.rx && y > g.wy - g.ry - 30 && y < groundY + 30; }
@@ -1555,6 +1568,55 @@ function setSwim(v, hard) {
   const g = poolGeo(); boredT = 0;
   if (v) { joyUntil = time + 2.5; splashAt(g.x, 22); if (state.dirt.length) { gainXP(3 * state.dirt.length); state.dirt = []; save(); sfx.sparkle(); } else gainXP(3); }
   else { splashAt(g.x, 8); sfx.boing(); }
+}
+/* ---------- dance room: the pink arrow goes there; the music button starts a tune and the slime dances to the beat ---------- */
+const go2 = document.getElementById('go2'), danceBtn = document.getElementById('danceBtn'); go2.appendChild(iconCanvas('arrow')); danceBtn.appendChild(iconCanvas('note'));
+go2.addEventListener('click', () => { setPlace(place === 'dance' ? 'home' : 'dance'); sfx.pop(); });
+danceBtn.addEventListener('click', () => setDance(!dancing));
+let dancing = false; const dance = { t0: 0, a0: 0, next: 0, step: 0, tilt: 0, lift: 0, beat: -1 }, BEAT = .5;
+const SONG = [[130.8, 261.6, 329.6, 392], [196, 392, 493.9, 587.3], [220, 440, 523.3, 659.3], [174.6, 349.2, 440, 523.3]]; /* C G Am F: bass note, then three tune notes */
+function setDance(v) {
+  if (dancing === v) return; dancing = v; danceBtn.setAttribute('aria-pressed', String(v));
+  if (v) { if (asleep) setSleep(false); if (shake) setShake(false); const a = audio(); dance.t0 = time; dance.a0 = a ? a.currentTime + .06 : 0; dance.next = dance.a0; dance.step = 0; dance.beat = -1; boredT = 0; }
+  else { cx = homeX(); gainXP(3); }
+}
+function danceBeats() { const a = state.muted ? null : ac; return a && dance.a0 ? (a.currentTime - dance.a0) / BEAT : (time - dance.t0) / BEAT; }
+function danceStep() {
+  const a = audio();
+  if (a) { if (!dance.a0) { dance.a0 = a.currentTime + .06; dance.next = dance.a0; dance.step = 0; }
+    while (dance.next < a.currentTime + .25) {
+      const st = dance.step % 32, k = st % 8, ch = SONG[Math.floor(st / 8)], d = Math.max(0, dance.next - a.currentTime);
+      if (k % 2 === 0) { tone('triangle', 300, 70, .13, .22, d); tone('triangle', ch[0] * (k % 4 ? 2 : 1), ch[0] * (k % 4 ? 2 : 1), .22, .12, d); } else tone('square', 5200, 4200, .03, .025, d);
+      const m = { 0: 1, 2: 2, 3: 3, 5: 2, 6: 3, 7: 1 }[k]; if (m) tone('triangle', ch[m] * (k === 6 ? 2 : 1), ch[m] * (k === 6 ? 2 : 1), .2, .09, d);
+      dance.next += BEAT / 2; dance.step++;
+    } } else dance.a0 = 0;
+  const b = danceBeats(), s2 = Math.sin(b * Math.PI);
+  dance.tilt = s2 * .2; dance.lift = Math.abs(Math.sin(b * Math.PI)) * R0 * .13; cx = homeX() + s2 * R0 * .12;
+  if (Math.floor(b) !== dance.beat && b >= 0) { dance.beat = Math.floor(b); smush = .2; joyUntil = time + 1; boredT = 0; if (dance.beat % 8 === 7) gainXP(1);
+    const c = centroid(); parts.push({ type: 'crumb', x: c.x + rand(-R, R), y: c.y - R * .6, vx: rand(-80, 80), vy: rand(-260, -120), life: .9, max: .9, size: rand(4, 8), hue: rand(0, 360) }); }
+}
+function drawDance() {
+  const fy = groundY - R0 * .12, b = dancing ? danceBeats() : 0, bi = Math.floor(b), pulse = dancing ? 1 - (b - bi) : 0;
+  const wg = ctx.createLinearGradient(0, 0, 0, fy); wg.addColorStop(0, '#150b33'); wg.addColorStop(1, '#3a1a6a'); ctx.fillStyle = wg; ctx.fillRect(0, 0, W, H);
+  for (const d of wallDots) { ctx.globalAlpha = .1 + d.k * .15 + (dancing ? .25 * Math.max(0, Math.sin(time * 4 + d.x)) : 0); dot(ctx, d.x, d.y, d.r * .8, dancing ? `hsl(${(d.x + time * 90) % 360},90%,75%)` : '#c9bcff'); }
+  ctx.globalAlpha = 1;
+  const bx = W / 2, by = Math.max(64, fy * .13), br = Math.max(26, Math.min(W, fy) * .065);
+  /* spotlights */
+  if (dancing) for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + Math.sin(time * 1.3 + i * 1.7) * .9, len = H; ctx.beginPath(); ctx.moveTo(bx, by); ctx.lineTo(bx + Math.cos(a - .09) * len, by + Math.sin(a - .09) * len); ctx.lineTo(bx + Math.cos(a + .09) * len, by + Math.sin(a + .09) * len); ctx.closePath(); ctx.fillStyle = `hsla(${(i * 72 + bi * 40) % 360},95%,65%,.16)`; ctx.fill(); }
+  /* disco ball */
+  ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(bx, 0); ctx.lineTo(bx, by - br); ctx.stroke();
+  ctx.save(); ctx.beginPath(); ctx.arc(bx, by, br, 0, TAU); ctx.fillStyle = '#b9c3da'; ctx.fill(); ctx.clip();
+  const spin = dancing ? time * .8 : 0;
+  for (let r = -3; r <= 3; r++) for (let q = -4; q <= 4; q++) { const u = (q + (spin % 1)) / 4, x = bx + Math.sin(u * 1.4) * br, y = by + r / 3.5 * br, on = Math.sin(q * 12.9 + r * 78.2 + Math.floor(time * (dancing ? 6 : 1))) > .55; ctx.fillStyle = on ? '#fff' : (q + r) % 2 ? '#8e9bbb' : '#a8b4d0'; ctx.fillRect(x - br * .11, y - br * .12, br * .2, br * .22); }
+  ctx.restore(); dot(ctx, bx - br * .35, by - br * .35, br * .12, 'rgba(255,255,255,.8)');
+  /* speakers */
+  const u = Math.min(R0 * .55, W * .12);
+  for (const d of [-1, 1]) { const x = W / 2 + d * (W / 2 - u * .75); rr(ctx, x - u * .5, fy - u * 1.35, u, u * 1.5, u * .1); ctx.fillStyle = '#1d1838'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#6b5bd6'; ctx.stroke();
+    for (const [y, r] of [[-.95, .2], [-.38, .36]]) { const k = 1 + pulse * .12; dot(ctx, x, fy + y * u, u * r * k, '#3a3170'); dot(ctx, x, fy + y * u, u * r * .45 * k, '#8a7be6'); } }
+  /* light-up floor */
+  const cols = Math.max(6, Math.round(W / 110)), tw = W / cols;
+  for (let r = 0, y = fy; y < H; r++) { const th = 30 + r * 10; for (let q = 0; q < cols; q++) { const lit = dancing && (q * 3 + r * 5 + bi) % 4 === 0; ctx.fillStyle = dancing ? `hsl(${(q * 47 + r * 83 + bi * 50) % 360},85%,${lit ? 68 : 42}%)` : (q + r) % 2 ? '#4a3794' : '#3b2a7a'; ctx.fillRect(q * tw + 1.5, y + 1.5, tw - 3, th - 3); } y += th; }
+  ctx.fillStyle = dancing ? `hsl(${(bi * 50) % 360},95%,70%)` : '#ff5d9e'; ctx.fillRect(0, fy - 5, W, 6);
 }
 /* the slide: tap it and the slime hops to the top, whooshes down the chute and lands in the pool */
 let ride2 = null, tilt = 0, tiltTo = 0, smush = 0;
@@ -1634,7 +1696,7 @@ function drawHome() {
   ctx.fillStyle = 'rgba(255,255,255,.035)'; for (let x = 0; x < W; x += 72) ctx.fillRect(x, 0, 36, fy);
   for (const d of wallDots) { ctx.globalAlpha = .08 + d.k * .1; dot(ctx, d.x, d.y, d.r, '#c9bcff'); }
   ctx.globalAlpha = 1;
-  const sz = Math.min(W * .19, groundY * .3, 190), wy = side ? Math.max(groundY * .42, 132 + sz / 2) : Math.max(132 + sz / 2, (groundY - R0) * .6);
+  const sz = Math.min(W * .19, groundY * .3, 190), wy = side ? Math.max(groundY * .42, 192 + sz / 2) : Math.max(192 + sz / 2, (groundY - R0) * .6);
   /* window */
   ctx.save(); ctx.translate(side ? Math.max(W * .12, sz * .7) : W * .27, wy);
   rr(ctx, -sz * .5, -sz * .5, sz, sz, sz * .1); ctx.fillStyle = '#fff3dc'; ctx.fill();
@@ -1678,7 +1740,7 @@ function drawHome() {
 function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   /* wall + table */
-  if (place === 'yard') drawYard(); else drawHome();
+  if (place === 'yard') drawYard(); else if (place === 'dance') drawDance(); else drawHome();
 
   const c = centroid();
   let minX = 1e9, maxX = -1e9; for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); }
@@ -1833,10 +1895,10 @@ function frame(ms) {
   const th = tc.rainbow ? (time * 40) % 360 : tc.h;
   let dh = ((th - col.h + 540) % 360) - 180; const ck = 1 - Math.exp(-dt * 6);
   col.h = (col.h + dh * (tc.rainbow ? 1 : ck) + 360) % 360; col.s += (tc.s - col.s) * ck; col.l += (tc.l - col.l) * ck;
-  growth += (growthTo - growth) * (1 - Math.exp(-dt * 5)); if (ride2) slideStep(dt); else tiltTo = 0;
+  growth += (growthTo - growth) * (1 - Math.exp(-dt * 5)); if (dancing) danceStep(); if (ride2) slideStep(dt); else tiltTo = dancing ? dance.tilt : 0;
   tilt += (tiltTo - tilt) * (1 - Math.exp(-dt * 12)); if (Math.abs(tilt) < .002 && !tiltTo) tilt = 0; smush = Math.max(0, smush - dt * 1.5);
-  lift += ((ride2 ? ride2.lift : swim ? poolGeo().lift + Math.sin(time * 2.2) * 3 : 0) - lift) * (1 - Math.exp(-dt * (ride2 ? 22 : 8)));
-  if (place === 'yard' && (ride || match || feast)) setPlace('home');
+  lift += ((ride2 ? ride2.lift : dancing ? dance.lift : swim ? poolGeo().lift + Math.sin(time * 2.2) * 3 : 0) - lift) * (1 - Math.exp(-dt * (ride2 ? 22 : 8)));
+  if (place !== 'home' && (ride || match || feast)) setPlace('home');
   shakeK += ((place === 'yard' ? .5 : shake ? .7 : 1) - shakeK) * (1 - Math.exp(-dt * 6)); R = R0 * growth * shakeK;
 
   acc += dt; while (acc > 1 / 120) { step(1 / 120); acc -= 1 / 120; }
