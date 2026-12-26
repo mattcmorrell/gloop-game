@@ -869,9 +869,12 @@ function rest(i, t) {
   const a = i / N * TAU, cs = Math.cos(a), sn = Math.sin(a);
   const br = reduceMotion ? 0 : Math.sin(t * 2.1) * .022;
   const baseY = groundY - lift - R * .14;
-  return sn >= 0
+  const q = sn >= 0
     ? { x: cx + R * 1.12 * cs * (1 - .13 * sn) * (1 - br * .6), y: baseY - R * .98 * sn * (1 + br) }
     : { x: cx + R * 1.12 * cs, y: baseY - R * .14 * sn };
+  if (smush > .001) { q.x = cx + (q.x - cx) * (1 + .55 * smush); q.y = baseY - (baseY - q.y) * (1 - .68 * smush); } /* pancake after a big landing */
+  if (tilt) { const dx = q.x - cx, dy = q.y - baseY, c2 = Math.cos(tilt), s2 = Math.sin(tilt); q.x = cx + dx * c2 - dy * s2; q.y = baseY + dx * s2 + dy * c2; } /* lean over on the slide */
+  return q;
 }
 function initPts() { pts.length = 0; for (let i = 0; i < N; i++) { const r = rest(i, 0); pts.push({ x: r.x, y: r.y, vx: 0, vy: 0 }); } }
 function centroid() { let x = 0, y = 0; for (const p of pts) { x += p.x; y += p.y; } return { x: x / N, y: y / N }; }
@@ -898,7 +901,7 @@ function step(dt) {
     p.vx += ax * dt; p.vy += ay * dt;
   }
   const damp = Math.exp(-5.5 * dt);
-  for (const p of pts) { p.vx *= damp; p.vy *= damp; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > groundY - lift + 4) { p.y = groundY - lift + 4; p.vy *= -.3; } }
+  for (const p of pts) { p.vx *= damp; p.vy *= damp; p.x += p.vx * dt; p.y += p.vy * dt; if (!ride2 && Math.abs(tilt) < .05 && p.y > groundY - lift + 4) { p.y = groundY - lift + 4; p.vy *= -.3; } }
 }
 
 /* ---------- animal costumes ---------- */
@@ -1545,15 +1548,16 @@ function setPlace(v) {
 function poolGeo() { const rx = Math.min(R0 * .75, W * .26), ry = rx * .1, ph = R0 * .15; return { x: W - rx - Math.max(14, W * .04), rx, ry, ph, wy: groundY - ph, lift: (ph - ry) * .5 }; }
 function overPool(x, y) { const g = poolGeo(); return Math.abs(x - g.x) < g.rx && y > g.wy - g.ry - 30 && y < groundY + 30; }
 function splashAt(x, n) { const g = poolGeo(); sfx.splash(); for (let i = 0; i < n; i++) parts.push({ type: 'bubble', x: x + rand(-30, 30), y: g.wy, vx: rand(-120, 120), vy: rand(-260, -90), life: rand(.6, 1.1), max: 1.1, size: rand(4, 11), hue: 200 }); }
-function setSwim(v) {
+function setSwim(v, hard) {
   if (swim === v) return; swim = v; if (asleep) setSleep(false); grabs.clear(); cx = homeX();
-  for (const p of pts) p.vy -= R * 5; /* hop */
+  if (hard) { const g = poolGeo(); smush = 1; tilt = tiltTo = 0; for (const p of pts) { p.vy = R * 3; p.vx *= .3; } tone('sine', 160, 70, .3, .2); for (const k of [-.6, -.2, .2, .6]) splashAt(g.x + g.rx * k, 12); } /* belly flop off the slide */
+  else for (const p of pts) p.vy -= R * 5; /* hop */
   const g = poolGeo(); boredT = 0;
   if (v) { joyUntil = time + 2.5; splashAt(g.x, 22); if (state.dirt.length) { gainXP(3 * state.dirt.length); state.dirt = []; save(); sfx.sparkle(); } else gainXP(3); }
   else { splashAt(g.x, 8); sfx.boing(); }
 }
 /* the slide: tap it and the slime hops to the top, whooshes down the chute and lands in the pool */
-let ride2 = null;
+let ride2 = null, tilt = 0, tiltTo = 0, smush = 0;
 function slideGeo() { const g = poolGeo(), h = Math.min(R0 * .85, groundY * .45), x0 = Math.min(W * .5, g.x - g.rx - 40), x2 = g.x - g.rx * .7; return { x0, h, x1: x0 + (x2 - x0) * .45, h1: h * .22, x2, h2: g.ph + 8, pw: R0 * .3 }; }
 function slideAt(u) { const q = slideGeo(), v = 1 - u; return { x: v * v * q.x0 + 2 * v * u * q.x1 + u * u * q.x2, lift: v * v * q.h + 2 * v * u * q.h1 + u * u * q.h2 }; }
 function overSlide(x, y) { const q = slideGeo(); return x > q.x0 - q.pw - R0 * .35 && x < q.x0 + (q.x2 - q.x0) * .8 && y > groundY - q.h - 70 && y < groundY + 10 && !(overPool(x, y) && x > q.x1); }
@@ -1564,9 +1568,9 @@ function startSlide() {
 function slideStep(dt) {
   const r = ride2, q = slideGeo(); r.t += dt;
   if (r.t < .5) { const k = r.t / .5, e = k * k * (3 - 2 * k); r.x = r.fromX + (q.x0 - q.pw * .5 - r.fromX) * e; r.lift = r.fromLift + (q.h - r.fromLift) * e + Math.sin(k * Math.PI) * R0 * .3; }
-  else if (r.t < .85) { r.x = q.x0 - q.pw * .5; r.lift = q.h; joyUntil = time + 2.5; }
-  else if (r.t < 1.75) { const u = Math.pow((r.t - .85) / .9, 1.7), a = slideAt(u); r.x = a.x; r.lift = a.lift; }
-  else { ride2 = null; gainXP(4); setSwim(true); return; }
+  else if (r.t < .85) { r.x = q.x0 - q.pw * .5; r.lift = q.h; joyUntil = time + 2.5; tiltTo = .3; }
+  else if (r.t < 1.75) { const u = Math.pow((r.t - .85) / .9, 1.7), a = slideAt(u), b = slideAt(Math.min(1, u + .03)); r.x = a.x; r.lift = a.lift; tiltTo = Math.min(1, Math.atan2(a.lift - b.lift, b.x - a.x) * .8 + .25); }
+  else { ride2 = null; tiltTo = 0; gainXP(4); setSwim(true, true); return; }
   cx = r.x;
 }
 function drawSlide() {
@@ -1731,7 +1735,7 @@ function render() {
   const target = time < look.until ? look : { x: cx + Math.sin(time * .5) * R * 2, y: fy + Math.cos(time * .37) * R * .6 };
   { const dx = target.x - fx, dy = target.y - fy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / (R * 1.5)) * R * .055; lx = dx / d * k; ly = dy / d * k; }
   if (!splat) {
-  ctx.save(); ctx.translate(fx, fy); ctx.rotate(clamp((c.x - cx) / R * .35, -.4, .4));
+  ctx.save(); ctx.translate(fx, fy); ctx.rotate(tilt * .9 + clamp((c.x - cx) / R * .35, -.4, .4));
   if (photoOn) ctx.globalAlpha = 0; /* the picture is the slime, so the drawn face steps aside */
   costumeFace(ink);
   ctx.fillStyle = 'rgba(255,125,165,.6)';
@@ -1829,7 +1833,8 @@ function frame(ms) {
   const th = tc.rainbow ? (time * 40) % 360 : tc.h;
   let dh = ((th - col.h + 540) % 360) - 180; const ck = 1 - Math.exp(-dt * 6);
   col.h = (col.h + dh * (tc.rainbow ? 1 : ck) + 360) % 360; col.s += (tc.s - col.s) * ck; col.l += (tc.l - col.l) * ck;
-  growth += (growthTo - growth) * (1 - Math.exp(-dt * 5)); if (ride2) slideStep(dt);
+  growth += (growthTo - growth) * (1 - Math.exp(-dt * 5)); if (ride2) slideStep(dt); else tiltTo = 0;
+  tilt += (tiltTo - tilt) * (1 - Math.exp(-dt * 12)); if (Math.abs(tilt) < .002 && !tiltTo) tilt = 0; smush = Math.max(0, smush - dt * 1.5);
   lift += ((ride2 ? ride2.lift : swim ? poolGeo().lift + Math.sin(time * 2.2) * 3 : 0) - lift) * (1 - Math.exp(-dt * (ride2 ? 22 : 8)));
   if (place === 'yard' && (ride || match || feast)) setPlace('home');
   shakeK += ((place === 'yard' ? .5 : shake ? .7 : 1) - shakeK) * (1 - Math.exp(-dt * 6)); R = R0 * growth * shakeK;
