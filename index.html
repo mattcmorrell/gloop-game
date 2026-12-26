@@ -101,11 +101,17 @@ button:focus-visible{outline:4px solid var(--sun);outline-offset:3px}
 canvas.ic{width:48px;height:48px;pointer-events:none}
 .tab canvas.ic{width:36px;height:36px}
 #mute canvas.ic{width:30px;height:30px}
+#go{position:fixed;top:76px;right:14px;z-index:3;width:56px;height:56px;border:0;padding:0;border-radius:50%;background:var(--sun);cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+#go.back{right:auto;left:14px;top:128px}
+#go.back canvas{transform:scaleX(-1)}
+#go canvas{width:34px;height:34px}
+body.splat #go{opacity:.3;pointer-events:none}
 @media (max-width:420px){.item{width:58px;height:58px}.tab{width:46px}#tabs{gap:4px;padding-left:12px}}
 </style>
 </head>
 <body>
 <canvas id="stage" aria-label="Gloop the slime. Touch to squish and stretch."></canvas>
+<button id="go" type="button" aria-label="Go to the backyard"></button>
 <button id="mute" aria-label="Sound" aria-pressed="true"></button>
 <div id="hud"><button id="path" aria-label="Rewards"><span id="star"></span><span id="bar"><span id="fill"></span></span><span id="next"></span></button><div id="coins" aria-label="Coins"><span id="coinI"></span><span id="coinN">0</span></div></div>
 <button id="name" aria-label="Change name"><span id="nameI"></span><span id="nameT">Gloop</span></button>
@@ -372,6 +378,7 @@ function draw(kind, c, s, hue) {
       starPath(c, s * .42, 5, .22); c.fillStyle = '#ffc83d'; c.fill(); dot(c, -s * .22, -s * .22, s * .06, '#fff');
       break;
     case 'hats': draw('cone', c, s); break;
+    case 'arrow': c.strokeStyle = '#2a2352'; c.lineWidth = s * .16; c.lineCap = c.lineJoin = 'round'; c.beginPath(); c.moveTo(-s * .32, 0); c.lineTo(s * .32, 0); c.moveTo(s * .04, -s * .28); c.lineTo(s * .32, 0); c.lineTo(s * .04, s * .28); c.stroke(); break;
     case 'soundOn': case 'soundOff':
       c.fillStyle = '#fff3dc'; c.beginPath(); c.moveTo(-s * .42, -s * .13); c.lineTo(-s * .2, -s * .13); c.lineTo(s * .04, -s * .36); c.lineTo(s * .04, s * .36); c.lineTo(-s * .2, s * .13); c.lineTo(-s * .42, s * .13); c.closePath(); c.fill();
       c.strokeStyle = '#fff3dc'; c.lineWidth = s * .08;
@@ -838,7 +845,7 @@ function layout() {
 function rest(i, t) {
   const a = i / N * TAU, cs = Math.cos(a), sn = Math.sin(a);
   const br = reduceMotion ? 0 : Math.sin(t * 2.1) * .022;
-  const baseY = groundY - R * .14;
+  const baseY = groundY - lift - R * .14;
   return sn >= 0
     ? { x: cx + R * 1.12 * cs * (1 - .13 * sn) * (1 - br * .6), y: baseY - R * .98 * sn * (1 + br) }
     : { x: cx + R * 1.12 * cs, y: baseY - R * .14 * sn };
@@ -868,7 +875,7 @@ function step(dt) {
     p.vx += ax * dt; p.vy += ay * dt;
   }
   const damp = Math.exp(-5.5 * dt);
-  for (const p of pts) { p.vx *= damp; p.vy *= damp; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > groundY + 4) { p.y = groundY + 4; p.vy *= -.3; } }
+  for (const p of pts) { p.vx *= damp; p.vy *= damp; p.x += p.vx * dt; p.y += p.vy * dt; if (p.y > groundY - lift + 4) { p.y = groundY - lift + 4; p.vy *= -.3; } }
 }
 
 /* ---------- animal costumes ---------- */
@@ -999,6 +1006,7 @@ cv.addEventListener('pointerdown', e => {
   }
   const nd = need();
   if (nd) { const tp = thoughtPos(); if (Math.hypot(tp.x - e.clientX, tp.y - e.clientY) < tp.r + 10) { state.tab = nd === 'strawberry' ? 'snacks' : 'care'; save(); buildTabs(); buildItems(); sfx.pop(); return; } }
+  if (place === 'yard') { const over = overPool(e.clientX, e.clientY), on = inside(e.clientX, e.clientY); if (!swim && over && !on) { setSwim(true); return; } if (swim && !on && !over) { setSwim(false); return; } if (swim && on) splashAt(e.clientX, 5); }
   if (!inside(e.clientX, e.clientY)) return;
   if (asleep) { setSleep(false); return; }
   boredT = 0;
@@ -1170,7 +1178,7 @@ muteBtn.addEventListener('click', () => { state.muted = !state.muted; save(); bu
 /* ---------- smoothies: drop snacks in the blender, tap it to blend, and the slime drinks it and turns that color for a bit ---------- */
 const SIP = { strawberry: [255, 77, 109], cookie: [201, 138, 75], donut: [255, 143, 192], carrot: [255, 138, 42], melon: [255, 110, 130], icecream: [255, 236, 200], pizza: [242, 170, 60] };
 let shake = null, shakeK = 1, tintUntil = 0, tintC = { h: 0, s: 0, l: 0 };
-function homeX() { return W / 2 - (shake ? Math.min(W * .15, 160) : 0); }
+function homeX() { return swim ? poolGeo().x : place === 'yard' ? Math.max(R0 * .56 + 10, W * .22) : W / 2 - (shake ? Math.min(W * .15, 160) : 0); }
 function blenderGeo() { const h = clamp(groundY * .45, 150, 320), w = h * .5; return { x: W - Math.max(w * .95, W * .13), y: groundY + 2, w, h }; }
 function setShake(v) {
   if (!!shake === v) return;
@@ -1364,6 +1372,60 @@ function blobPath() {
 }
 function edgeAt(a) { const f = a / TAU * N, i = Math.floor(f) % N, j = (i + 1) % N, t = f - Math.floor(f); return { x: pts[i].x + (pts[j].x - pts[i].x) * t, y: pts[i].y + (pts[j].y - pts[i].y) * t }; }
 
+/* ---------- backyard: the arrow button goes outside, where a tap on the paddling pool sends the slime in for a swim ---------- */
+let place = 'home', swim = false, lift = 0;
+const goBtn = document.getElementById('go'); goBtn.appendChild(iconCanvas('arrow'));
+goBtn.addEventListener('click', () => { setPlace(place === 'yard' ? 'home' : 'yard'); sfx.pop(); });
+function setPlace(v) {
+  if (place === v) return; if (swim) setSwim(false);
+  if (v === 'yard') { if (feast) setEat(false); if (match) setMatch(false); if (ride) setRide(false); }
+  place = v; cx = homeX(); goBtn.classList.toggle('back', v === 'yard'); goBtn.setAttribute('aria-label', v === 'yard' ? 'Go back home' : 'Go to the backyard'); wobble(200);
+}
+function poolGeo() { const rx = Math.min(R0 * .75, W * .26), ry = rx * .1, ph = R0 * .15; return { x: W - rx - Math.max(14, W * .04), rx, ry, ph, wy: groundY - ph, lift: (ph - ry) * .5 }; }
+function overPool(x, y) { const g = poolGeo(); return Math.abs(x - g.x) < g.rx && y > g.wy - g.ry - 30 && y < groundY + 30; }
+function splashAt(x, n) { const g = poolGeo(); sfx.splash(); for (let i = 0; i < n; i++) parts.push({ type: 'bubble', x: x + rand(-30, 30), y: g.wy, vx: rand(-120, 120), vy: rand(-260, -90), life: rand(.6, 1.1), max: 1.1, size: rand(4, 11), hue: 200 }); }
+function setSwim(v) {
+  if (swim === v) return; swim = v; if (asleep) setSleep(false); grabs.clear(); cx = homeX();
+  for (const p of pts) p.vy -= R * 5; /* hop */
+  const g = poolGeo(); boredT = 0;
+  if (v) { joyUntil = time + 2.5; splashAt(g.x, 22); if (state.dirt.length) { gainXP(3 * state.dirt.length); state.dirt = []; save(); sfx.sparkle(); } else gainXP(3); }
+  else { splashAt(g.x, 8); sfx.boing(); }
+}
+function drawYard() {
+  const fy = groundY - R0 * .12, g = poolGeo();
+  const sky = ctx.createLinearGradient(0, 0, 0, fy); sky.addColorStop(0, '#5db8ff'); sky.addColorStop(1, '#cfeeff'); ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  dot(ctx, W * .5, Math.max(70, fy * .2), Math.min(W, fy) * .08, '#ffd54a');
+  for (const [k, y, z] of [[.0, .3, 1], [.45, .16, .7], [.8, .38, .85]]) { const x = ((k * W + time * 6 * z) % (W + 240)) - 120, u = Math.min(W, fy) * .07 * z; for (const [dx, dy, r] of [[-1, .15, .8], [0, -.2, 1.1], [1, .15, .8], [0, .3, 1]]) dot(ctx, x + dx * u, fy * y + dy * u, r * u, 'rgba(255,255,255,.92)'); }
+  ctx.fillStyle = '#8fd67a'; ctx.beginPath(); ctx.ellipse(W * .25, fy + 10, W * .45, fy * .2, 0, 0, TAU); ctx.fill(); ctx.fillStyle = '#7ccb68'; ctx.beginPath(); ctx.ellipse(W * .8, fy + 10, W * .4, fy * .15, 0, 0, TAU); ctx.fill();
+  /* tree */
+  const tx = W * .5, tu = Math.min(fy * .5, W * .2);
+  ctx.fillStyle = '#9a6a3f'; rr(ctx, tx - tu * .09, fy - tu * .7, tu * .18, tu * .72, tu * .05); ctx.fill();
+  for (const [dx, dy, r, c2] of [[-.25, -.8, .3, '#3fae5e'], [.25, -.82, .3, '#3fae5e'], [0, -1.05, .36, '#4cc26c'], [0, -.75, .3, '#4cc26c']]) dot(ctx, tx + dx * tu, fy + dy * tu, r * tu, c2);
+  for (const [dx, dy] of [[-.2, -.85], [.18, -1], [.05, -.7]]) dot(ctx, tx + dx * tu, fy + dy * tu, tu * .045, '#ff5468');
+  /* fence */
+  const fh = Math.min(fy * .16, 70), gap = Math.max(26, W / 28);
+  ctx.fillStyle = '#fff3dc'; ctx.fillRect(0, fy - fh * .7, W, fh * .12); ctx.fillRect(0, fy - fh * .3, W, fh * .12);
+  for (let x = gap * .3; x < W; x += gap) { ctx.beginPath(); ctx.moveTo(x, fy); ctx.lineTo(x, fy - fh * .85); ctx.lineTo(x + gap * .25, fy - fh); ctx.lineTo(x + gap * .5, fy - fh * .85); ctx.lineTo(x + gap * .5, fy); ctx.closePath(); ctx.fill(); }
+  /* grass */
+  ctx.fillStyle = '#6cc04a'; ctx.fillRect(0, fy, W, H); ctx.fillStyle = '#5aad3c';
+  for (const d of wallDots) if (d.k < .5) { const x = d.x, y = fy + 10 + d.k * 2 * (H - fy); ctx.beginPath(); ctx.moveTo(x - 6, y); ctx.lineTo(x - 3, y - 9); ctx.lineTo(x, y); ctx.lineTo(x + 3, y - 11); ctx.lineTo(x + 6, y); ctx.closePath(); ctx.fill(); }
+  /* pool: back wall, rim and water (the front wall is drawn over the slime) */
+  const band = ['#ff6f9f', '#fff3dc', '#4ac3ff'];
+  ctx.beginPath(); ctx.ellipse(g.x, g.wy, g.rx, g.ry * 1.6, 0, Math.PI, TAU); ctx.fillStyle = '#ff6f9f'; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(g.x, g.wy, g.rx * .96, g.ry, 0, 0, TAU); ctx.fillStyle = '#58c7ff'; ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,.6)'; ctx.lineWidth = 2; for (const k of [-.5, .1, .55]) { ctx.beginPath(); ctx.ellipse(g.x + k * g.rx + Math.sin(time + k * 9) * 6, g.wy - g.ry * .3, g.rx * .12, g.ry * .18, 0, 0, Math.PI); ctx.stroke(); }
+  /* rubber duck */
+  const dx = g.x + g.rx * (swim ? .78 : .45), dy = g.wy - g.ry * .2 + Math.sin(time * 2) * 2, u = Math.max(12, g.rx * .09);
+  dot(ctx, dx, dy - u * .3, u * .7, '#ffd54a'); dot(ctx, dx - u * .55, dy - u * 1.05, u * .45, '#ffd54a'); dot(ctx, dx - u * .65, dy - u * 1.15, u * .08, '#2a2352');
+  ctx.beginPath(); ctx.moveTo(dx - u * .95, dy - u * 1.05); ctx.lineTo(dx - u * 1.35, dy - u * .95); ctx.lineTo(dx - u * .95, dy - u * .85); ctx.closePath(); ctx.fillStyle = '#ff8a2a'; ctx.fill();
+}
+function drawPoolFront() {
+  const g = poolGeo(), bot = groundY + g.ry * .8;
+  if (swim) { ctx.beginPath(); ctx.ellipse(g.x, g.wy, g.rx * .96, g.ry, 0, 0, Math.PI); ctx.fillStyle = 'rgba(88,199,255,.6)'; ctx.fill(); const c = centroid(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.lineWidth = 3; for (const k of [1.25, 1.5]) { ctx.beginPath(); ctx.ellipse(c.x, g.wy + g.ry * .15, Math.min(g.rx * .9, R * k + Math.sin(time * 3) * 4), g.ry * .5, 0, .15, Math.PI - .15); ctx.stroke(); } }
+  ctx.save(); ctx.beginPath(); ctx.ellipse(g.x, g.wy, g.rx, g.ry, 0, Math.PI, 0, true); ctx.lineTo(g.x + g.rx, groundY); ctx.ellipse(g.x, groundY, g.rx, g.ry * .8, 0, 0, Math.PI); ctx.closePath(); ctx.clip();
+  const hh = (bot - g.wy) / 3; ['#ff6f9f', '#fff3dc', '#4ac3ff'].forEach((c2, i) => { ctx.fillStyle = c2; ctx.fillRect(g.x - g.rx, g.wy + i * hh - (i ? 0 : g.ry), g.rx * 2, hh + g.ry + 2); });
+  ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(g.x - g.rx * .7, g.wy, g.rx * .12, bot - g.wy); ctx.restore();
+}
 /* the slime's home: a cozy room with a window (day outside, night when it sleeps), a family picture, a plant and a rug */
 function drawHome() {
   const fy = groundY - R0 * .12, side = W / 2 - R0 * 1.15 > 120;
@@ -1416,11 +1478,11 @@ function drawHome() {
 function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   /* wall + table */
-  drawHome();
+  if (place === 'yard') drawYard(); else drawHome();
 
   const c = centroid();
   let minX = 1e9, maxX = -1e9; for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); }
-  ctx.fillStyle = 'rgba(15,10,50,.35)'; ctx.beginPath(); ctx.ellipse((minX + maxX) / 2, groundY + 4, (maxX - minX) / 2 * 1.04, R * .1, 0, 0, TAU); ctx.fill();
+  ctx.fillStyle = swim ? 'rgba(0,0,0,0)' : 'rgba(15,10,50,.35)'; ctx.beginPath(); ctx.ellipse((minX + maxX) / 2, groundY + 4, (maxX - minX) / 2 * 1.04, R * .1, 0, 0, TAU); ctx.fill();
 
   /* body */
   const { h, s, l } = col;
@@ -1508,6 +1570,7 @@ function render() {
     ctx.save(); ctx.translate(top.x, top.y); ctx.rotate(Math.atan2(a.y - b.y, a.x - b.x)); ctx.translate(0, -hs * .3); draw(state.hat, ctx, hs); ctx.restore();
   }
 
+  if (place === 'yard') drawPoolFront();
   if (shake) drawShake();
   if (splat) drawSplat();
   /* thought bubble */
@@ -1570,7 +1633,9 @@ function frame(ms) {
   const th = tc.rainbow ? (time * 40) % 360 : tc.h;
   let dh = ((th - col.h + 540) % 360) - 180; const ck = 1 - Math.exp(-dt * 6);
   col.h = (col.h + dh * (tc.rainbow ? 1 : ck) + 360) % 360; col.s += (tc.s - col.s) * ck; col.l += (tc.l - col.l) * ck;
-  growth += (growthTo - growth) * (1 - Math.exp(-dt * 5)); shakeK += ((shake ? .7 : 1) - shakeK) * (1 - Math.exp(-dt * 6)); R = R0 * growth * shakeK;
+  growth += (growthTo - growth) * (1 - Math.exp(-dt * 5)); lift += ((swim ? poolGeo().lift + Math.sin(time * 2.2) * 3 : 0) - lift) * (1 - Math.exp(-dt * 8));
+  if (place === 'yard' && (ride || match || feast)) setPlace('home');
+  shakeK += ((place === 'yard' ? .5 : shake ? .7 : 1) - shakeK) * (1 - Math.exp(-dt * 6)); R = R0 * growth * shakeK;
 
   acc += dt; while (acc > 1 / 120) { step(1 / 120); acc -= 1 / 120; }
 
