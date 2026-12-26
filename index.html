@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Gloop">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<meta name="claude:search" content="Gloop is a touch-first virtual slime pet for young kids, with no ads, shop or timers. Poke and stretch a jiggly soft-body slime, dye it new colors or turn one of your own photos into a squishy slime, sprinkle in glitter, beads, stars and hearts, feed it snacks until it burps, scrub it clean with a bath sponge, put it to bed, play bubble-pop, slime-merge, merry-go-round funny-faces card-matching and Eat It (a hungry blob mouth eating its way through a city) mini-games, tickle it until it giggles, buy snacks with coins earned by playing, dress it in hats, glasses, mustaches and animal costumes (cat, bear, tiger, unicorn, dinosaur, bee, dragon, axolotl), and earn stars along a reward path that unlocks new colors, snacks and accessories. Give your slime its own name. A picture-led toy box tray on a dark violet playroom wall; a slime simulator and pet toy.">
+<meta name="claude:search" content="Gloop is a touch-first virtual slime pet for young kids, with no ads, shop or timers. Poke and stretch a jiggly soft-body slime, dye it new colors or turn one of your own photos into a squishy slime, sprinkle in glitter, beads, stars and hearts, feed it snacks until it burps, scrub it clean with a bath sponge, put it to bed, play bubble-pop, slime-merge, merry-go-round funny-faces card-matching and Eat It (a hungry blob mouth eating its way through a city) mini-games, tickle it until it giggles, buy snacks with coins earned by playing, dress it in hats, glasses, mustaches and animal costumes (cat, bear, tiger, unicorn, dinosaur, bee, dragon, axolotl, dog, wolf, jaguar), and earn stars along a reward path that unlocks new colors, snacks and accessories. Give your slime its own name. A picture-led toy box tray on a dark violet playroom wall; a slime simulator and pet toy.">
 <style>
 :root{
   /* layout: full-bleed canvas stage; cream toy-box tray docked at the bottom with folder tabs sticking up */
@@ -149,7 +149,7 @@ const MIXINS = ['glitter', 'bead', 'star', 'heart', 'sprinkle'];
 const SNACKS = ['strawberry', 'cookie', 'donut', 'carrot', 'melon', 'icecream', 'pizza'];
 const HATS = ['none', 'cone', 'crown', 'bow', 'flower', 'tophat', 'cap', 'bunny'];
 const FACES = ['mustache', 'glasses', 'shades'];
-const COSTUMES = ['none', 'cat', 'bear', 'tiger', 'unicorn', 'dino', 'bee', 'dragon', 'axolotl'];
+const COSTUMES = ['none', 'cat', 'bear', 'tiger', 'unicorn', 'dino', 'bee', 'dragon', 'axolotl', 'dog', 'wolf', 'jaguar'];
 /* snacks cost coins earned by caring and playing; the strawberry is always free so Gloop can always feast */
 const PRICE = { strawberry: 0, cookie: 1, carrot: 1, donut: 2, melon: 2, icecream: 3, pizza: 3 };
 /* reward path: caring for Gloop earns stars; each full bar unlocks the next one of these, in order */
@@ -159,7 +159,7 @@ const PATH = [['colors', 'grape'], ['hats', 'bow'], ['mixins', 'star'], ['snacks
   ['hats', 'bunny'], ['colors', 'rainbow']];
 const LABELS = {
   colors: 'Colors', mixins: 'Mix-ins', snacks: 'Snacks', hats: 'Hats', care: 'Care', costumes: 'Animal costumes',
-  cat: 'Cat costume', bear: 'Bear costume', tiger: 'Tiger costume', unicorn: 'Unicorn costume', dino: 'Dinosaur costume', bee: 'Bee costume', dragon: 'Dragon costume', axolotl: 'Axolotl costume',
+  cat: 'Cat costume', bear: 'Bear costume', tiger: 'Tiger costume', unicorn: 'Unicorn costume', dino: 'Dinosaur costume', bee: 'Bee costume', dragon: 'Dragon costume', axolotl: 'Axolotl costume', dog: 'Dog costume', wolf: 'Wolf costume', jaguar: 'Jaguar costume',
   sprinkle: 'Sprinkles', icecream: 'Ice cream', pizza: 'Pizza', tophat: 'Top hat', cap: 'Cap', bunny: 'Bunny ears',
   mustache: 'Mustache', glasses: 'Glasses', shades: 'Sunglasses', merge: 'Slime merge game', match: 'Funny faces matching game', eatit: 'Eat It game', blender: 'Smoothie blender', coloring: 'Coloring pages', photo: 'Make a slime from a photo', ride: 'Merry-go-round game',
   sponge: 'Bath sponge', moon: 'Bedtime', game: 'Bubble pop game',
@@ -422,10 +422,14 @@ function drawCostumeIcon(c, id, s) {
     for (const d of [-1, 1]) { c.beginPath(); c.moveTo(d * s * .3, -s * .02); c.lineTo(d * s * .5, -s * .34); c.lineTo(d * s * .5, s * .1); c.closePath(); c.fillStyle = '#ff8fc0'; c.fill(); tri(d * s * .14, -s * .22, s * .05, s * .2, '#fff3dc'); }
     body2 = '#b07bff';
   }
+  if (id === 'dog') for (const d of [-1, 1]) { c.beginPath(); c.ellipse(d * s * .4, s * .02, s * .11, s * .24, d * -.25, 0, TAU); c.fillStyle = '#4f9a32'; c.fill(); }
+  if (id === 'wolf') { for (const d of [-1, 1]) { tri(d * s * .24, -s * .12, s * .13, s * .36, '#aab3c2'); tri(d * s * .24, -s * .14, s * .06, s * .2, '#5d6677'); tri(d * s * .43, s * .2, s * .1, s * .14, '#aab3c2'); } body2 = '#aab3c2'; }
+  if (id === 'jaguar') { for (const d of [-1, 1]) { dot(c, d * s * .27, -s * .2, s * .13, '#f2b441'); dot(c, d * s * .27, -s * .2, s * .06, '#7a4a22'); } body2 = '#f2b441'; }
   if (id === 'axolotl') { for (const d of [-1, 1]) for (const [a, l] of [[.45, .3], [.95, .34], [1.45, .28]]) { c.strokeStyle = '#ff5d8f'; c.lineWidth = s * .08; c.beginPath(); c.moveTo(d * s * .28, 0); c.lineTo(d * (s * .28 + Math.sin(a) * s * l), -Math.cos(a) * s * l); c.stroke(); } body2 = '#ffb3cf'; }
   if (id === 'bee') for (const d of [-1, 1]) { c.strokeStyle = '#2a2352'; c.lineWidth = s * .03; c.beginPath(); c.moveTo(d * s * .1, -s * .26); c.lineTo(d * s * .18, -s * .44); c.stroke(); dot(c, d * s * .18, -s * .44, s * .04, '#2a2352'); }
   c.beginPath(); c.moveTo(-s * .42, s * .34); c.bezierCurveTo(-s * .42, -s * .5, s * .42, -s * .5, s * .42, s * .34); c.closePath(); c.fillStyle = body2 || (id === 'bee' ? '#ffd54a' : id === 'tiger' ? '#ffa23d' : body); c.fill();
   c.save(); c.clip();
+  if (id === 'jaguar') for (const [x, y] of [[-.3, 0], [-.18, -.2], [.05, -.26], [.28, -.08], [.32, .16], [-.33, .2]]) { c.beginPath(); c.arc(x * s, y * s, s * .045, .6, TAU); c.lineWidth = s * .03; c.strokeStyle = '#5a3a1e'; c.stroke(); }
   if (id === 'tiger') for (const x of [-.36, -.26, .26, .36]) { c.fillStyle = '#3a2418'; c.fillRect(x * s - s * .025, -s * .1, s * .05, s * .22); }
   if (id === 'bee') for (const x of [-.34, .34]) { c.fillStyle = '#2a2352'; c.fillRect(x * s - s * .06, -s * .5, s * .12, s); }
   c.restore();
@@ -901,6 +905,22 @@ function costumeBack(body, line) {
     for (let i = -3; i <= 3; i++) onEdge(T + i * .24, () => { tri(U * .1, U * .2, '#ff8a2a'); ctx.strokeStyle = '#c95f0e'; ctx.stroke(); });
     onEdge(.1, () => { tri(U * .17, U * .55, body); ctx.strokeStyle = line; ctx.stroke(); });
   }
+  if (k === 'dog') {
+    /* floppy ears that hang down the sides and a wagging tail */
+    const ear = `hsl(${col.h},${Math.min(col.s, 70)}%,${Math.max(20, col.l - 14)}%)`;
+    for (const d of [-1, 1]) { const q = edgeAt(T + d * .8); ctx.beginPath(); ctx.ellipse(q.x - d * U * .1, q.y + U * .2, U * .15, U * .32, d * .3 + Math.sin(time * 3) * .03, 0, TAU); ctx.fillStyle = ear; ctx.fill(); ctx.strokeStyle = line; ctx.stroke(); }
+    onEdge(.22, () => { ctx.rotate(Math.sin(time * 9) * .25); ctx.beginPath(); ctx.moveTo(0, U * .06); ctx.quadraticCurveTo(-U * .05, -U * .3, -U * .2, -U * .46); ctx.lineWidth = U * .15; ctx.strokeStyle = line; ctx.stroke(); ctx.lineWidth = U * .09; ctx.strokeStyle = body; ctx.stroke(); });
+  }
+  if (k === 'wolf') {
+    /* tall ears with dark tips, cheek fluff and a bushy tail with a pale tip */
+    for (const d of [-1, 1]) { onEdge(T + d * .5, () => { tri(U * .17, U * .42, body); ctx.strokeStyle = line; ctx.stroke(); tri(U * .08, U * .24, 'rgba(40,40,60,.55)'); }); for (const a of [1.12, 1.3]) onEdge(T + d * a, () => { ctx.rotate(d * .5); tri(U * .1, U * .2, body); ctx.strokeStyle = line; ctx.stroke(); }); }
+    onEdge(.2, () => { ctx.beginPath(); ctx.moveTo(-U * .12, U * .1); ctx.bezierCurveTo(-U * .3, -U * .3, -U * .5, -U * .5, -U * .34, -U * .72); ctx.bezierCurveTo(-U * .05, -U * .6, U * .2, -U * .25, U * .14, U * .1); ctx.closePath(); ctx.fillStyle = body; ctx.fill(); ctx.lineWidth = Math.max(3, R * .035); ctx.strokeStyle = line; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-U * .34, -U * .72); ctx.quadraticCurveTo(-U * .14, -U * .62, -U * .08, -U * .46); ctx.quadraticCurveTo(-U * .3, -U * .46, -U * .43, -U * .56); ctx.closePath(); ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.fill(); });
+  }
+  if (k === 'jaguar') {
+    for (const d of [-1, 1]) onEdge(T + d * .62, () => { ctx.beginPath(); ctx.arc(0, -U * .07, U * .16, 0, TAU); ctx.fillStyle = body; ctx.fill(); ctx.stroke(); dot(ctx, 0, -U * .07, U * .08, 'rgba(70,40,20,.55)'); });
+    tail();
+  }
   if (k === 'axolotl') {
     /* three feathery pink gills on each side of the head and a soft tail fin */
     for (const d of [-1, 1]) [[.62, .44], [.9, .54], [1.18, .42]].forEach(([a, len], i) => onEdge(T + d * a, () => {
@@ -932,11 +952,13 @@ function costumeBack(body, line) {
 function costumeMarks(c) {
   const k = state.costume, T = Math.PI / 2;
   if (k === 'tiger') { ctx.fillStyle = 'rgba(45,28,20,.78)'; for (const [a, len] of [[.45, .3], [.8, .32], [1.15, .26], [T - .2, .15], [T, .18], [T + .2, .15], [Math.PI - 1.15, .26], [Math.PI - .8, .32], [Math.PI - .45, .3]]) onEdge(a, () => { ctx.beginPath(); ctx.moveTo(-R * .05, -R * .02); ctx.lineTo(0, R * len); ctx.lineTo(R * .05, -R * .02); ctx.closePath(); ctx.fill(); }); }
+  if (k === 'jaguar') { /* rosettes: broken dark rings with a tawny middle */
+    for (const [a, f, z] of [[.3, .8, 1], [.62, .62, .8], [.72, .9, .9], [1.05, .82, 1], [1.3, .6, .7], [T, .86, .9], [1.9, .62, .7], [2.1, .84, 1], [2.45, .9, .9], [2.55, .62, .8], [2.85, .8, 1], [.12, .55, .7], [3.02, .55, .7]]) { const e = edgeAt(a), x = c.x + (e.x - c.x) * f, y = c.y + (e.y - c.y) * f; dot(ctx, x, y, R * .04 * z, 'rgba(150,85,20,.45)'); ctx.beginPath(); ctx.arc(x, y, R * .065 * z, a * 5, a * 5 + 4.6); ctx.lineWidth = R * .03 * z; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(55,32,18,.8)'; ctx.stroke(); } }
   if (k === 'bee') { ctx.fillStyle = 'rgba(35,25,45,.8)'; for (const dx of [-.9, -.58, .58, .9]) ctx.fillRect(c.x + dx * R - R * .09, groundY - R * 1.6, R * .18, R * 1.7); }
 }
 function costumeFace(ink) {
   const k = state.costume;
-  if (k === 'cat' || k === 'tiger') {
+  if (k === 'cat' || k === 'tiger' || k === 'jaguar') {
     ctx.beginPath(); ctx.moveTo(-R * .045, R * .06); ctx.lineTo(R * .045, R * .06); ctx.lineTo(0, R * .11); ctx.closePath(); ctx.fillStyle = '#ff7aa8'; ctx.fill();
     ctx.strokeStyle = ink; ctx.lineWidth = R * .018; ctx.lineCap = 'round';
     for (const d of [-1, 1]) for (const y of [.02, .12, .22]) { ctx.beginPath(); ctx.moveTo(d * R * .44, R * .12); ctx.lineTo(d * R * .72, R * y); ctx.stroke(); }
@@ -945,6 +967,8 @@ function costumeFace(ink) {
     dot(ctx, -R * .045, R * .07, R * .016, ink); dot(ctx, R * .045, R * .07, R * .016, ink);
     ctx.beginPath(); ctx.moveTo(R * .06, R * .2); ctx.lineTo(R * .085, R * .26); ctx.lineTo(R * .11, R * .19); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
   }
+  if (k === 'dog') { rr(ctx, -R * .055, R * .24, R * .11, R * .16, R * .05); ctx.fillStyle = '#ff7a9c'; ctx.fill(); ctx.beginPath(); ctx.ellipse(0, R * .07, R * .075, R * .05, 0, 0, TAU); ctx.fillStyle = ink; ctx.fill(); dot(ctx, -R * .025, R * .055, R * .015, 'rgba(255,255,255,.7)'); }
+  if (k === 'wolf') { ctx.beginPath(); ctx.ellipse(0, R * .17, R * .2, R * .15, 0, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fill(); ctx.beginPath(); ctx.moveTo(-R * .055, R * .045); ctx.lineTo(R * .055, R * .045); ctx.lineTo(0, R * .11); ctx.closePath(); ctx.fillStyle = ink; ctx.fill(); for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * R * .05, R * .2); ctx.lineTo(d * R * .075, R * .28); ctx.lineTo(d * R * .1, R * .19); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); } }
   if (k === 'axolotl') for (const d of [-1, 1]) for (const [x, y] of [[.44, .02], [.52, -.03], [.6, .03]]) dot(ctx, d * R * x, R * y, R * .014, 'rgba(180,60,110,.6)');
   if (k === 'bear') { ctx.beginPath(); ctx.ellipse(0, R * .17, R * .21, R * .16, 0, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fill(); ctx.beginPath(); ctx.ellipse(0, R * .07, R * .06, R * .042, 0, 0, TAU); ctx.fillStyle = ink; ctx.fill(); }
 }
