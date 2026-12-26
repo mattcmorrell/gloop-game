@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Gloop">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
 <link rel="icon" type="image/png" href="icons/icon-192.png">
-<meta name="claude:search" content="Gloop is a touch-first virtual slime pet for young kids, with no ads, shop or timers. Poke and stretch a jiggly soft-body slime, dye it new colors or turn one of your own photos into a squishy slime, sprinkle in glitter, beads, stars and hearts, feed it snacks until it burps, scrub it clean with a bath sponge, put it to bed, play bubble-pop, slime-merge, merry-go-round funny-faces card-matching and Eat It (a hungry blob mouth eating its way through a city) mini-games, tickle it until it giggles, buy snacks with coins earned by playing, dress it in hats, glasses, mustaches and animal costumes (cat, bear, tiger, unicorn, dinosaur, bee, dragon), and earn stars along a reward path that unlocks new colors, snacks and accessories. Give your slime its own name. A picture-led toy box tray on a dark violet playroom wall; a slime simulator and pet toy.">
+<meta name="claude:search" content="Gloop is a touch-first virtual slime pet for young kids, with no ads, shop or timers. Poke and stretch a jiggly soft-body slime, dye it new colors or turn one of your own photos into a squishy slime, sprinkle in glitter, beads, stars and hearts, feed it snacks until it burps, scrub it clean with a bath sponge, put it to bed, play bubble-pop, slime-merge, merry-go-round funny-faces card-matching and Eat It (a hungry blob mouth eating its way through a city) mini-games, tickle it until it giggles, buy snacks with coins earned by playing, dress it in hats, glasses, mustaches and animal costumes (cat, bear, tiger, unicorn, dinosaur, bee, dragon, axolotl), and earn stars along a reward path that unlocks new colors, snacks and accessories. Give your slime its own name. A picture-led toy box tray on a dark violet playroom wall; a slime simulator and pet toy.">
 <style>
 :root{
   /* layout: full-bleed canvas stage; cream toy-box tray docked at the bottom with folder tabs sticking up */
@@ -149,7 +149,7 @@ const MIXINS = ['glitter', 'bead', 'star', 'heart', 'sprinkle'];
 const SNACKS = ['strawberry', 'cookie', 'donut', 'carrot', 'melon', 'icecream', 'pizza'];
 const HATS = ['none', 'cone', 'crown', 'bow', 'flower', 'tophat', 'cap', 'bunny'];
 const FACES = ['mustache', 'glasses', 'shades'];
-const COSTUMES = ['none', 'cat', 'bear', 'tiger', 'unicorn', 'dino', 'bee', 'dragon'];
+const COSTUMES = ['none', 'cat', 'bear', 'tiger', 'unicorn', 'dino', 'bee', 'dragon', 'axolotl'];
 /* snacks cost coins earned by caring and playing; the strawberry is always free so Gloop can always feast */
 const PRICE = { strawberry: 0, cookie: 1, carrot: 1, donut: 2, melon: 2, icecream: 3, pizza: 3 };
 /* reward path: caring for Gloop earns stars; each full bar unlocks the next one of these, in order */
@@ -159,7 +159,7 @@ const PATH = [['colors', 'grape'], ['hats', 'bow'], ['mixins', 'star'], ['snacks
   ['hats', 'bunny'], ['colors', 'rainbow']];
 const LABELS = {
   colors: 'Colors', mixins: 'Mix-ins', snacks: 'Snacks', hats: 'Hats', care: 'Care', costumes: 'Animal costumes',
-  cat: 'Cat costume', bear: 'Bear costume', tiger: 'Tiger costume', unicorn: 'Unicorn costume', dino: 'Dinosaur costume', bee: 'Bee costume', dragon: 'Dragon costume',
+  cat: 'Cat costume', bear: 'Bear costume', tiger: 'Tiger costume', unicorn: 'Unicorn costume', dino: 'Dinosaur costume', bee: 'Bee costume', dragon: 'Dragon costume', axolotl: 'Axolotl costume',
   sprinkle: 'Sprinkles', icecream: 'Ice cream', pizza: 'Pizza', tophat: 'Top hat', cap: 'Cap', bunny: 'Bunny ears',
   mustache: 'Mustache', glasses: 'Glasses', shades: 'Sunglasses', merge: 'Slime merge game', match: 'Funny faces matching game', eatit: 'Eat It game', blender: 'Smoothie blender', coloring: 'Coloring pages', photo: 'Make a slime from a photo', ride: 'Merry-go-round game',
   sponge: 'Bath sponge', moon: 'Bedtime', game: 'Bubble pop game',
@@ -422,6 +422,7 @@ function drawCostumeIcon(c, id, s) {
     for (const d of [-1, 1]) { c.beginPath(); c.moveTo(d * s * .3, -s * .02); c.lineTo(d * s * .5, -s * .34); c.lineTo(d * s * .5, s * .1); c.closePath(); c.fillStyle = '#ff8fc0'; c.fill(); tri(d * s * .14, -s * .22, s * .05, s * .2, '#fff3dc'); }
     body2 = '#b07bff';
   }
+  if (id === 'axolotl') { for (const d of [-1, 1]) for (const [a, l] of [[.45, .3], [.95, .34], [1.45, .28]]) { c.strokeStyle = '#ff5d8f'; c.lineWidth = s * .08; c.beginPath(); c.moveTo(d * s * .28, 0); c.lineTo(d * (s * .28 + Math.sin(a) * s * l), -Math.cos(a) * s * l); c.stroke(); } body2 = '#ffb3cf'; }
   if (id === 'bee') for (const d of [-1, 1]) { c.strokeStyle = '#2a2352'; c.lineWidth = s * .03; c.beginPath(); c.moveTo(d * s * .1, -s * .26); c.lineTo(d * s * .18, -s * .44); c.stroke(); dot(c, d * s * .18, -s * .44, s * .04, '#2a2352'); }
   c.beginPath(); c.moveTo(-s * .42, s * .34); c.bezierCurveTo(-s * .42, -s * .5, s * .42, -s * .5, s * .42, s * .34); c.closePath(); c.fillStyle = body2 || (id === 'bee' ? '#ffd54a' : id === 'tiger' ? '#ffa23d' : body); c.fill();
   c.save(); c.clip();
@@ -900,6 +901,15 @@ function costumeBack(body, line) {
     for (let i = -3; i <= 3; i++) onEdge(T + i * .24, () => { tri(U * .1, U * .2, '#ff8a2a'); ctx.strokeStyle = '#c95f0e'; ctx.stroke(); });
     onEdge(.1, () => { tri(U * .17, U * .55, body); ctx.strokeStyle = line; ctx.stroke(); });
   }
+  if (k === 'axolotl') {
+    /* three feathery pink gills on each side of the head and a soft tail fin */
+    for (const d of [-1, 1]) [[.62, .44], [.9, .54], [1.18, .42]].forEach(([a, len], i) => onEdge(T + d * a, () => {
+      ctx.rotate(d * (i - 1) * -.18 + Math.sin(time * 2 + i + d) * .05);
+      ctx.fillStyle = '#ff5d8f'; for (let j = 1; j <= 4; j++) for (const e of [-1, 1]) dot(ctx, e * U * .07, -U * len * (j / 4.4), U * .05, '#ff5d8f');
+      ctx.beginPath(); ctx.ellipse(0, -U * len * .45, U * .05, U * len * .55, 0, 0, TAU); ctx.fillStyle = '#ff8fb8'; ctx.fill(); ctx.lineWidth = Math.max(2, R * .02); ctx.strokeStyle = '#d94f85'; ctx.stroke();
+    }));
+    onEdge(.16, () => { ctx.beginPath(); ctx.moveTo(-U * .1, U * .1); ctx.quadraticCurveTo(-U * .2, -U * .4, U * .05, -U * .62); ctx.quadraticCurveTo(U * .2, -U * .3, U * .14, U * .1); ctx.closePath(); ctx.fillStyle = body; ctx.fill(); ctx.lineWidth = Math.max(3, R * .03); ctx.strokeStyle = line; ctx.stroke(); ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(-U * .02, -U * .3, U * .04, -U * .5); ctx.lineWidth = Math.max(2, R * .02); ctx.strokeStyle = '#ff8fb8'; ctx.stroke(); });
+  }
   if (k === 'dragon') {
     /* little bat wings, cream horns, back spikes and a tail with a spade tip */
     for (const d of [-1, 1]) onEdge(T + d * .98, () => {
@@ -935,6 +945,7 @@ function costumeFace(ink) {
     dot(ctx, -R * .045, R * .07, R * .016, ink); dot(ctx, R * .045, R * .07, R * .016, ink);
     ctx.beginPath(); ctx.moveTo(R * .06, R * .2); ctx.lineTo(R * .085, R * .26); ctx.lineTo(R * .11, R * .19); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill();
   }
+  if (k === 'axolotl') for (const d of [-1, 1]) for (const [x, y] of [[.44, .02], [.52, -.03], [.6, .03]]) dot(ctx, d * R * x, R * y, R * .014, 'rgba(180,60,110,.6)');
   if (k === 'bear') { ctx.beginPath(); ctx.ellipse(0, R * .17, R * .21, R * .16, 0, 0, TAU); ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fill(); ctx.beginPath(); ctx.ellipse(0, R * .07, R * .06, R * .042, 0, 0, TAU); ctx.fillStyle = ink; ctx.fill(); }
 }
 
