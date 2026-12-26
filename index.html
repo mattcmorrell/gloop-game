@@ -69,6 +69,11 @@ body.splat #tray{opacity:.3;pointer-events:none}
 #artPal{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:min(calc(100vw - 20px),720px)}
 .sw{width:46px;height:46px;border-radius:50%;border:4px solid #fff;cursor:pointer;padding:0;overflow:hidden}
 .sw[aria-pressed=true]{outline:4px solid var(--sun);transform:scale(1.12)}
+.sw.n{width:56px;height:56px;color:#fff;font:800 24px/1 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;text-shadow:0 0 4px rgba(0,0,0,.75),0 1px 2px rgba(0,0,0,.6)}
+.sw.n.done{opacity:.3}
+#art.num .sw:not(.n),#art:not(.num) .sw.n{display:none}
+#artBox.no{animation:artNo .3s}
+@keyframes artNo{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
 #nameDlg{position:fixed;inset:0;z-index:10;background:rgba(10,6,40,.65);display:grid;place-items:start center;padding:18vh 16px 0}
 #nameForm{background:var(--tray);border-radius:28px;padding:16px;display:flex;gap:10px;box-shadow:0 6px 0 var(--tray-edge);max-width:100%}
 #nameIn{min-width:0;width:260px;height:60px;border:3px solid var(--tray-edge);border-radius:18px;padding:0 16px;background:#fff;color:var(--ink);
@@ -161,7 +166,7 @@ const LABELS = {
   colors: 'Colors', mixins: 'Mix-ins', snacks: 'Snacks', hats: 'Hats', care: 'Care', costumes: 'Animal costumes',
   cat: 'Cat costume', bear: 'Bear costume', tiger: 'Tiger costume', unicorn: 'Unicorn costume', dino: 'Dinosaur costume', bee: 'Bee costume', dragon: 'Dragon costume', axolotl: 'Axolotl costume', dog: 'Dog costume', wolf: 'Wolf costume', jaguar: 'Jaguar costume',
   sprinkle: 'Sprinkles', icecream: 'Ice cream', pizza: 'Pizza', tophat: 'Top hat', cap: 'Cap', bunny: 'Bunny ears',
-  mustache: 'Mustache', glasses: 'Glasses', shades: 'Sunglasses', merge: 'Slime merge game', match: 'Funny faces matching game', eatit: 'Eat It game', blender: 'Smoothie blender', coloring: 'Coloring pages', photo: 'Make a slime from a photo', ride: 'Merry-go-round game',
+  mustache: 'Mustache', glasses: 'Glasses', shades: 'Sunglasses', merge: 'Slime merge game', match: 'Funny faces matching game', eatit: 'Eat It game', blender: 'Smoothie blender', coloring: 'Coloring pages', colornum: 'Color by number game', photo: 'Make a slime from a photo', ride: 'Merry-go-round game',
   sponge: 'Bath sponge', moon: 'Bedtime', game: 'Bubble pop game',
   glitter: 'Glitter', bead: 'Beads', star: 'Stars', heart: 'Hearts', wash: 'Wash out mix-ins',
   strawberry: 'Strawberry', cookie: 'Cookie', donut: 'Donut', carrot: 'Carrot', melon: 'Watermelon',
@@ -333,6 +338,7 @@ function draw(kind, c, s, hue) {
       break;
     case 'check': c.strokeStyle = '#2a2352'; c.lineWidth = s * .14; c.beginPath(); c.moveTo(-s * .3, 0); c.lineTo(-s * .08, s * .24); c.lineTo(s * .32, -s * .24); c.stroke(); break;
     case 'costumes': drawCostumeIcon(c, 'cat', s); break;
+    case 'colornum': [['#ff5468', -.24, -.1, '1'], ['#ffc83d', .22, -.18, '2'], ['#4ac3ff', .02, .24, '3']].forEach(([k, x, y, n]) => { dot(c, x * s, y * s, s * .22, k); c.fillStyle = '#fff'; c.font = `800 ${s * .26}px ui-rounded,system-ui,sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n, x * s, y * s + s * .015); }); break;
     case 'coloring':
       c.lineWidth = s * .06; c.lineJoin = c.lineCap = 'round'; c.strokeStyle = '#2a2352'; c.beginPath(); c.moveTo(-s * .4, s * .3); c.bezierCurveTo(-s * .42, -s * .3, s * .22, -s * .3, s * .2, s * .3); c.closePath(); c.fillStyle = '#fff'; c.fill(); c.stroke();
       dot(c, -s * .2, s * .05, s * .035, '#2a2352'); dot(c, 0, s * .05, s * .035, '#2a2352');
@@ -1174,7 +1180,8 @@ function buildItems() {
     ma.addEventListener('click', () => setMatch(!match)); itemsEl.appendChild(ma);
     const ea = btn('item', LABELS.eatit, iconCanvas('eatit')); ea.id = 'care-eat'; ea.setAttribute('aria-pressed', String(!!feast));
     ea.addEventListener('click', () => setEat(!feast)); itemsEl.appendChild(ea); named(ea, 'Eat It');
-    const co = btn('item', LABELS.coloring, iconCanvas('coloring')); co.id = 'care-color'; co.addEventListener('click', artOpen); itemsEl.appendChild(co); named(co, 'Coloring');
+    const co = btn('item', LABELS.coloring, iconCanvas('coloring')); co.id = 'care-color'; co.addEventListener('click', () => artOpen('free')); itemsEl.appendChild(co); named(co, 'Coloring');
+    const cn = btn('item', LABELS.colornum, iconCanvas('colornum')); cn.id = 'care-num'; cn.addEventListener('click', () => artOpen('num')); itemsEl.appendChild(cn); named(cn, 'Color by Number');
     named(ga, 'Bubble Pop'); named(me, 'Slime Merge'); named(ri, 'Merry-Go-Round'); named(ma, 'Funny Faces');
   }
   if (state.tab === 'hats') {
@@ -1343,13 +1350,13 @@ function pageArt(c, i) {
     body(230, 480, 175); face(230, 480, 175); body(480, 480, 85); face(480, 480, 85); heart(400, 250, 50);
   }
 }
-function artSave() { if (!artDirty) return; artDirty = false; try { localStorage.setItem(ART_KEY + artPage, artPaint.toDataURL('image/png')); } catch (e) {} }
+function artSave() { if (!artDirty || artMode !== 'free') return; artDirty = false; try { localStorage.setItem(ART_KEY + artPage, artPaint.toDataURL('image/png')); } catch (e) {} }
 function artLoad(i) {
   artSave(); artPage = i; artPtrs.clear();
   lc.clearRect(0, 0, ART, ART); pageArt(lc, i); artWall = lc.getImageData(0, 0, ART, ART).data;
   pc.clearRect(0, 0, ART, ART);
   let saved = null; try { saved = localStorage.getItem(ART_KEY + i); } catch (e) {}
-  if (saved) { const im = new Image(); im.onload = () => { if (artPage === i && !artDirty) pc.drawImage(im, 0, 0); }; im.src = saved; }
+  if (artMode === 'num') numLoad(); else if (saved) { const im = new Image(); im.onload = () => { if (artPage === i && !artDirty && artMode === 'free') pc.drawImage(im, 0, 0); }; im.src = saved; }
   document.querySelectorAll('.pg').forEach((b, k) => b.setAttribute('aria-pressed', String(k === i)));
 }
 function artPick(ink) { artInk = ink; document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ink === String(ink)))); }
@@ -1358,7 +1365,7 @@ function artBuild() {
   const pages = document.getElementById('artPages'), pal = document.getElementById('artPal');
   for (let i = 0; i < PAGES; i++) {
     const t = document.createElement('canvas'); t.width = t.height = 108; const tc = t.getContext('2d'); tc.scale(.18, .18); pageArt(tc, i);
-    const b = btn('pg', 'Coloring page ' + (i + 1), t); b.addEventListener('click', () => { artLoad(i); sfx.pop(); }); pages.appendChild(b);
+    const b = btn('pg', 'Coloring page ' + (i + 1), t); b.addEventListener('click', () => { if (artMode === 'num' && i === artPage && numSeeds.every((q, k) => numDone.has(k))) { numDone.clear(); numSave(); } artLoad(i); sfx.pop(); }); pages.appendChild(b);
   }
   for (const ink of INKS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw'; b.style.background = ink; b.dataset.ink = ink; b.setAttribute('aria-label', 'Color'); b.addEventListener('click', () => { artPick(ink); sfx.pop(); }); pal.appendChild(b); }
   const ec = document.createElement('canvas'); ec.width = ec.height = 92; const e = ec.getContext('2d'); e.translate(46, 46); e.rotate(-.6); rr(e, -30, -15, 60, 30, 7); e.fillStyle = '#ff9ec8'; e.fill(); e.fillStyle = '#6aa8ff'; e.fillRect(-30, -15, 22, 30);
@@ -1367,7 +1374,7 @@ function artBuild() {
   const xb = document.getElementById('artX'); xb.appendChild(xc); xb.addEventListener('click', () => { artSave(); artEl.hidden = true; sfx.pop(); boredT = 0; });
   artPick(artInk);
 }
-function artOpen() { if (!artBuilt) artBuild(); artEl.hidden = false; artDirty = false; artLoad(artPage); sfx.pop(); }
+function artOpen(mode) { if (!artBuilt) artBuild(); artSave(); artMode = mode; artEl.classList.toggle('num', mode === 'num'); artEl.hidden = false; artDirty = false; artLoad(artPage); sfx.pop(); }
 function artFill(x0, y0) {
   x0 |= 0; y0 |= 0; if (x0 < 0 || y0 < 0 || x0 >= ART || y0 >= ART) return;
   const wall = i => artWall[i * 4 + 3] > 90; let start = y0 * ART + x0;
@@ -1380,17 +1387,60 @@ function artFill(x0, y0) {
   for (let k = 0; k < 4; k++) { const next = []; for (const i of ring) { put(i); around(i, j => { if (!seen[j] && wall(j)) { seen[j] = 1; next.push(j); } }); } ring = next; } /* tuck the color under the outline */
   pc.putImageData(img, 0, 0);
 }
+/* color by number: each page has numbered spaces; pick the paint with the same number and tap the space */
+const NUMS = [
+  [[300, 60, 6], [60, 560, 9], [300, 290, 4], [176, 394, 1], [424, 394, 1], [300, 400, 0], [90, 122, 3], [500, 92, 3], [520, 252, 3], [110, 282, 3]],
+  [[60, 60, 6], [60, 560, 5], [300, 300, 2], [300, 408, 0], [178, 263, 1], [422, 263, 1], [156, 206, 2], [444, 206, 2], [553, 330, 2]],
+  [[30, 30, 6], [40, 570, 9], [300, 330, 8], [300, 420, 0], [179, 415, 1], [421, 415, 1], [300, 190, 3], [300, 255, 0], [240, 270, 7], [360, 270, 7], [80, 110, 1], [520, 100, 1], [540, 300, 1], [70, 300, 1]],
+  [[300, 40, 6], [300, 570, 9], [300, 330, 5], [300, 418, 0], [548, 280, 8], [52, 280, 8], [183, 262, 3], [417, 262, 3], [300, 255, 2], [364, 262, 2], [236, 262, 2], [505, 170, 0]],
+  [[40, 40, 6], [40, 570, 5], [300, 330, 11], [300, 420, 0], [182, 417, 1], [418, 417, 1], [375, 200, 1], [225, 200, 1], [405, 160, 11], [195, 160, 11], [530, 300, 3], [560, 420, 4], [578, 300, 8], [545, 346, 8], [492, 328, 8], [492, 272, 8], [545, 254, 8]],
+  [[300, 40, 6], [40, 570, 5], [230, 340, 8], [230, 436, 0], [480, 412, 1], [110, 110, 3], [400, 250, 0]]
+];
+let artMode = 'free', numLabel = null, numSeeds = [], numSel = 1; const numDone = new Set();
+function numSave() { try { localStorage.setItem(KEY + '-num-' + artPage, JSON.stringify([...numDone])); } catch (e) {} }
+function numMarks() {
+  lc.clearRect(0, 0, ART, ART); pageArt(lc, artPage); lc.textAlign = 'center'; lc.textBaseline = 'middle'; lc.fillStyle = '#2a2352';
+  numSeeds.forEach((q, k) => { if (numDone.has(k)) return; lc.font = `800 ${clamp(Math.sqrt(q.area) / 3.2, 13, 30)}px ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif`; lc.fillText(q.n, q.x, q.y + 1); });
+  const pal = document.getElementById('artPal'); pal.querySelectorAll('.sw.n').forEach(b => { const n = +b.dataset.n; b.classList.toggle('done', numSeeds.every((q, k) => q.n !== n || numDone.has(k))); b.setAttribute('aria-pressed', String(n === numSel)); });
+}
+function numLoad() {
+  const inks = [...new Set(NUMS[artPage].map(q => q[2]))], wall = i => artWall[i * 4 + 3] > 90;
+  numLabel = new Uint8Array(ART * ART);
+  numSeeds = NUMS[artPage].map(([x, y, ink], k) => {
+    const stack = [y * ART + x]; let area = 0; if (!wall(stack[0]) && !numLabel[stack[0]]) numLabel[stack[0]] = k + 1; else stack.pop();
+    while (stack.length) { const i = stack.pop(), px = i % ART; area++; for (const j of [px > 0 ? i - 1 : -1, px < ART - 1 ? i + 1 : -1, i - ART, i + ART]) if (j >= 0 && j < ART * ART && !numLabel[j] && !wall(j)) { numLabel[j] = k + 1; stack.push(j); } }
+    return { x, y, ink, n: inks.indexOf(ink) + 1, area };
+  });
+  numDone.clear(); try { for (const k of JSON.parse(localStorage.getItem(KEY + '-num-' + artPage) || '[]')) if (numSeeds[k]) numDone.add(k); } catch (e) {}
+  const keep = artInk; for (const k of numDone) { artInk = INKS[numSeeds[k].ink]; artFill(numSeeds[k].x, numSeeds[k].y); } artInk = keep;
+  const pal = document.getElementById('artPal'); pal.querySelectorAll('.sw.n').forEach(b => b.remove()); numSel = 1;
+  inks.forEach((ink, k) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'sw n'; b.style.background = INKS[ink]; b.dataset.n = k + 1; b.textContent = k + 1; b.setAttribute('aria-label', 'Paint number ' + (k + 1)); b.addEventListener('click', () => { numSel = k + 1; numMarks(); sfx.pop(); }); pal.appendChild(b); });
+  numMarks();
+}
+function numTap(x, y) {
+  x |= 0; y |= 0; if (x < 0 || y < 0 || x >= ART || y >= ART) return;
+  let lab = numLabel[y * ART + x]; for (const [dx, dy] of [[0, -9], [0, 9], [-9, 0], [9, 0]]) { if (lab) break; const u = x + dx, v = y + dy; if (u >= 0 && v >= 0 && u < ART && v < ART) lab = numLabel[v * ART + u]; }
+  if (!lab || numDone.has(lab - 1)) return;
+  const q = numSeeds[lab - 1], box = document.getElementById('artBox');
+  if (q.n !== numSel) { tone('square', 200, 150, .12, .07); box.classList.remove('no'); void box.offsetWidth; box.classList.add('no'); return; }
+  const keep = artInk; artInk = INKS[q.ink]; artFill(q.x, q.y); artInk = keep;
+  numDone.add(lab - 1); numSave(); sfx.pop(); gainXP(1); boredT = 0;
+  if (numSeeds.every((s2, k) => numDone.has(k))) { sfx.sparkle(); [523, 659, 784, 1047].forEach((f, i) => tone('triangle', f, f, .22, .14, i * .11)); gainXP(10); addCoins(3); }
+  else { const left = numSeeds.some((s2, k) => s2.n === numSel && !numDone.has(k)); if (!left) { const nx = numSeeds.find((s2, k) => !numDone.has(k)); numSel = nx.n; } }
+  numMarks();
+}
 function artXY(e) { const r = artPaint.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width * ART, y: (e.clientY - r.top) / r.height * ART }; }
 artPaint.addEventListener('pointerdown', e => { audio(); const q = artXY(e); artPtrs.set(e.pointerId, { x: q.x, y: q.y, drawn: false }); try { artPaint.setPointerCapture(e.pointerId); } catch (err) {} });
 artPaint.addEventListener('pointermove', e => {
   const f = artPtrs.get(e.pointerId); if (!f) return; const q = artXY(e);
-  if (!f.drawn && Math.hypot(q.x - f.x, q.y - f.y) < 12) return;
+  if (artMode === 'num' || (!f.drawn && Math.hypot(q.x - f.x, q.y - f.y) < 12)) return;
   pc.save(); pc.globalCompositeOperation = artInk ? 'source-over' : 'destination-out'; pc.strokeStyle = artInk || '#000'; pc.lineWidth = 30; pc.lineCap = pc.lineJoin = 'round';
   pc.beginPath(); pc.moveTo(f.x, f.y); pc.lineTo(q.x, q.y); pc.stroke(); pc.restore();
   f.x = q.x; f.y = q.y; f.drawn = true; artDirty = true;
 });
 function artUp(e) {
   const f = artPtrs.get(e.pointerId); if (!f) return; artPtrs.delete(e.pointerId);
+  if (artMode === 'num') { if (e.type === 'pointerup') { const q = artXY(e); numTap(q.x, q.y); } return; }
   if (!f.drawn && e.type === 'pointerup') { artFill(f.x, f.y); artDirty = true; sfx.pop(); }
   if (time > artXpAt) { artXpAt = time + 2; gainXP(1); }
   if (!artPtrs.size) artSave();
