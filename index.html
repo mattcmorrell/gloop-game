@@ -80,6 +80,22 @@ body.splat #tray{opacity:.3;pointer-events:none}
 #art.num .sw:not(.n),#art:not(.num) .sw.n{display:none}
 #artBox.no{animation:artNo .3s}
 @keyframes artNo{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+#books{position:fixed;inset:0;z-index:9;background:rgba(20,14,60,.93);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:16px}
+#books[hidden],#shelf[hidden],#page[hidden]{display:none}
+#bookX{position:absolute;top:14px;right:14px;width:56px;height:56px;border-radius:50%;border:0;padding:0;background:#ff6f7f;cursor:pointer;overflow:hidden}
+#bookX canvas{width:100%;height:100%;display:block}
+#shelf{display:flex;flex-wrap:wrap;gap:16px;justify-content:center;max-width:720px}
+.bk{width:150px;height:200px;border:0;border-radius:8px 18px 18px 8px;border-left:12px solid rgba(0,0,0,.22);padding:10px 8px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:space-between;color:#fff;font:800 19px/1.15 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;text-align:center;box-shadow:0 6px 0 rgba(0,0,0,.3)}
+.bk canvas{width:84px;height:84px;background:rgba(255,255,255,.9);border-radius:50%}
+#page{background:var(--tray);border-radius:26px;width:min(92vw,660px);padding:22px 22px 18px;display:flex;flex-direction:column;align-items:center;gap:14px;box-shadow:0 8px 0 rgba(0,0,0,.3)}
+#pagePic canvas{width:120px;height:120px;display:block}
+#pageTxt{margin:0;color:var(--ink);font:800 clamp(22px,4.2vw,32px)/1.35 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;text-align:center;min-height:4.1em;display:grid;place-items:center}
+#pageNav{display:flex;gap:28px}
+#pageNav button{width:68px;height:68px;border-radius:50%;border:0;padding:0;background:var(--sun);cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+#pageNav button:disabled{opacity:.3}
+#pageNav canvas{width:40px;height:40px}
+#pagePrev canvas{transform:scaleX(-1)}
+@media (max-width:420px){.bk{width:128px;height:172px;font-size:16px}}
 #nameDlg{position:fixed;inset:0;z-index:10;background:rgba(10,6,40,.65);display:grid;place-items:start center;padding:18vh 16px 0}
 #nameForm{background:var(--tray);border-radius:28px;padding:16px;display:flex;gap:10px;box-shadow:0 6px 0 var(--tray-edge);max-width:100%}
 #nameIn{min-width:0;width:260px;height:60px;border:3px solid var(--tray-edge);border-radius:18px;padding:0 16px;background:#fff;color:var(--ink);
@@ -143,6 +159,7 @@ body.splat #go3{opacity:.3;pointer-events:none}
 <div id="hud"><button id="path" aria-label="Rewards"><span id="star"></span><span id="bar"><span id="fill"></span></span><span id="next"></span></button><div id="coins" aria-label="Coins"><span id="coinI"></span><span id="coinN">0</span></div></div>
 <button id="name" aria-label="Change name"><span id="nameI"></span><span id="nameT">Gloop</span></button>
 <div id="art" hidden><div id="artTop"><div id="artPages"></div><button id="artRe" type="button" aria-label="Erase and start this picture again"></button><button id="artX" type="button" aria-label="Close coloring"></button></div><div id="artMid"><div id="artBox"><canvas id="artPaint" width="600" height="600"></canvas><canvas id="artLine" width="600" height="600"></canvas></div></div><div id="artPal"></div></div>
+<div id="books" hidden><button id="bookX" type="button" aria-label="Close the book"></button><div id="shelf"></div><div id="page" hidden><div id="pagePic"></div><p id="pageTxt"></p><div id="pageNav"><button id="pagePrev" type="button" aria-label="Page before"></button><button id="pageNext" type="button" aria-label="Next page"></button></div></div></div>
 <div id="nameDlg" hidden><form id="nameForm"><input id="nameIn" type="text" maxlength="14" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Name"><button id="nameOk" type="submit" aria-label="Save name"></button></form></div>
 <div id="panel" hidden><div id="road"></div></div>
 <div id="tray">
@@ -1136,6 +1153,7 @@ cv.addEventListener('pointerdown', e => {
   }
   const nd = need();
   if (nd) { const tp = thoughtPos(); if (Math.hypot(tp.x - e.clientX, tp.y - e.clientY) < tp.r + 10) { state.tab = nd === 'strawberry' ? 'snacks' : 'care'; save(); buildTabs(); buildItems(); sfx.pop(); return; } }
+  if (place === 'bed' && !inside(e.clientX, e.clientY) && overShelf(e.clientX, e.clientY)) { openBooks(); return; }
   if (place === 'bed') { const over = overBed(e.clientX, e.clientY), on = inside(e.clientX, e.clientY); if (!inBed && over && !on) { setBed(true); return; } if (inBed && !on && !over) { setBed(false); return; } if (inBed && over && !on && !asleep) { setSleep(true); return; } }
   if (place === 'yard' && ride2) return;
   if (place === 'yard' && !inside(e.clientX, e.clientY) && overSlide(e.clientX, e.clientY)) { startSlide(); return; }
@@ -1645,6 +1663,39 @@ function setBed(v) {
   if (inBed === v) return; inBed = v; grabs.clear(); cx = homeX(); boredT = 0; for (const p of pts) p.vy -= R * 5;
   if (v) { bedSleepAt = time + 1; sfx.boing(); } else { bedSleepAt = 0; if (asleep) setSleep(false); else sfx.boing(); }
 }
+/* bedtime stories: tap the bookshelf, pick a book and read the words out loud to the slime */
+const BOOKS = [
+  { title: 'The Bouncy Day', color: '#ff8a4a', icon: 'game', pages: [['me', 'One sunny morning, {n} woke up feeling very bouncy.'], ['game', 'Boing! {n} bounced over the rug. Boing! Boing! Right over the plant.'], ['heart', '{n} bounced so high that the picture on the wall went wobble, wobble.'], ['strawberry', 'Then {n} bounced into the kitchen and found a strawberry.'], ['cookie', 'Munch, munch, munch. Bouncing is hungry work!'], ['star', '{n} gave one last tiny bounce and smiled. What a bouncy day. The end.']] },
+  { title: '{n} and the Star', color: '#6b5bd6', icon: 'star', pages: [['moon', 'One night, {n} looked out of the round window and saw a little star.'], ['star', 'The star was twinkling very fast. “I am lost,” said the star.'], ['me', '“Don’t worry,” said {n}. “You can stay with me until the moon comes.”'], ['crown', 'So the star sat on {n}’s head like a tiny hat. It tickled!'], ['moon', 'When the moon came up, the star floated home. “Thank you, {n}!”'], ['star', 'Now every night, one star twinkles just for {n}. The end.']] },
+  { title: 'The Very Big Snack', color: '#ff5d9e', icon: 'donut', pages: [['me', '{n} was hungry. Very, very hungry.'], ['cookie', 'First {n} ate one cookie.'], ['donut', 'Then two donuts.'], ['pizza', 'Then three slices of pizza!'], ['me', '{n}’s tummy got rounder and rounder. Then it began to rumble. Rumble, grumble, rumble…'], ['game', 'BUUURP! It was the biggest burp in the whole house.'], ['heart', '“Excuse me,” said {n}, and giggled. The end.']] },
+  { title: 'Goodnight, {n}', color: '#2f9fe0', icon: 'moon', pages: [['star', 'The sun is going down. The sky is turning pink.'], ['heart', 'Goodnight, rug. Goodnight, plant. Goodnight, picture on the wall.'], ['sponge', 'Goodnight, pool. Goodnight, slide. Goodnight, little rubber duck.'], ['game', 'Goodnight, disco ball. No more dancing until tomorrow.'], ['me', '{n} snuggles under the starry blanket. It is warm and soft.'], ['moon', 'Close your eyes, {n}. Sweet dreams. The end.']] }
+];
+const booksEl = document.getElementById('books'), shelfEl = document.getElementById('shelf'), pageEl = document.getElementById('page'); let book = null, pageN = 0, booksBuilt = false;
+const named2 = t => t.replace(/\{n\}/g, state.name || 'Gloop'), pic = k => k === 'me' ? rewardIcon('colors', COLORS.some(c => c.id === state.color && c.h !== undefined) ? state.color : 'lime') : iconCanvas(k);
+function shelfGeo() { const fy = groundY - R0 * .12, w = Math.max(120, R0 * .8), h = w * .75; return { x: W * .47, y: Math.max(150, fy - R0 - h * .1), w, h }; }
+function overShelf(x, y) { const q = shelfGeo(); return Math.abs(x - q.x) < q.w * .6 && Math.abs(y - q.y) < q.h * .65; }
+function openBooks() {
+  if (!booksBuilt) { booksBuilt = true;
+    const xc = document.createElement('canvas'); xc.width = xc.height = 108; const x = xc.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 12; x.lineCap = 'round'; x.beginPath(); x.moveTo(36, 36); x.lineTo(72, 72); x.moveTo(72, 36); x.lineTo(36, 72); x.stroke();
+    const xb = document.getElementById('bookX'); xb.appendChild(xc); xb.addEventListener('click', () => { if (book) { book = null; openBooks(); } else booksEl.hidden = true; sfx.pop(); });
+    document.getElementById('pagePrev').appendChild(iconCanvas('arrow')); document.getElementById('pagePrev').addEventListener('click', () => { if (pageN > 0) { pageN--; showPage(); } });
+    document.getElementById('pageNext').addEventListener('click', () => { if (pageN < book.pages.length - 1) { pageN++; showPage(); } else endBook(); });
+  }
+  shelfEl.textContent = ''; BOOKS.forEach(b => { const el = btn('bk', named2(b.title), iconCanvas(b.icon)); el.style.background = b.color; const t = document.createElement('span'); t.textContent = named2(b.title); el.insertBefore(t, el.firstChild); el.addEventListener('click', () => { book = b; pageN = 0; showPage(); }); shelfEl.appendChild(el); });
+  bedSleepAt = 0; if (asleep) setSleep(false); /* wide awake to listen */
+  book = null; shelfEl.hidden = false; pageEl.hidden = true; booksEl.hidden = false; sfx.pop();
+}
+function showPage() {
+  const [k, t] = book.pages[pageN], last = pageN === book.pages.length - 1, nx = document.getElementById('pageNext'), pp = document.getElementById('pagePic');
+  shelfEl.hidden = true; pageEl.hidden = false; pp.textContent = ''; pp.appendChild(pic(k)); document.getElementById('pageTxt').textContent = named2(t);
+  document.getElementById('pagePrev').disabled = pageN === 0; nx.textContent = ''; nx.appendChild(iconCanvas(last ? 'check' : 'arrow')); nx.setAttribute('aria-label', last ? 'The end' : 'Next page');
+  tone('sine', 700, 500, .08, .05); look = { x: W / 2, y: H * .3, until: time + 3 }; boredT = 0;
+}
+function endBook() {
+  book = null; booksEl.hidden = true; gainXP(8); joyUntil = time + 2.5; boredT = 0; wobble(200); sfx.sparkle();
+  const c = centroid(); for (let i = 0; i < 8; i++) parts.push({ type: 'heart', x: c.x + rand(-R, R), y: c.y - R * .3, vx: rand(-40, 40), vy: rand(-160, -80), life: 1.5, max: 1.5, size: rand(16, 30) });
+  if (inBed && !asleep) bedSleepAt = time + 1.5; /* a story in bed sends the slime off to sleep */
+}
 function drawBedroom() {
   const fy = groundY - R0 * .12, g = bedGeo(), gy = groundY + 2, lit = 1 - nightK;
   const wg = ctx.createLinearGradient(0, 0, 0, fy); wg.addColorStop(0, '#27346f'); wg.addColorStop(1, '#4353a0'); ctx.fillStyle = wg; ctx.fillRect(0, 0, W, H);
@@ -1655,6 +1706,12 @@ function drawBedroom() {
   dot(ctx, wx + wr * .3, wy - wr * .25, wr * .3, '#fff3dc'); dot(ctx, wx + wr * .42, wy - wr * .33, wr * .27, '#141a4a');
   for (const [x, y] of [[-.5, -.4], [-.2, .1], [-.6, .3], [.1, -.6], [.5, .4], [0, .55]]) dot(ctx, wx + x * wr, wy + y * wr, wr * (.035 + .02 * Math.sin(time * 3 + x * 20)), '#fff');
   ctx.restore(); ctx.fillStyle = '#fff3dc'; ctx.fillRect(wx - wr * .05, wy - wr, wr * .1, wr * 2); ctx.fillRect(wx - wr, wy - wr * .05, wr * 2, wr * .1);
+  /* bookshelf: tap it to pick a story */
+  { const q = shelfGeo(), l = q.x - q.w / 2, t = q.y - q.h / 2, cols = ['#ff5468', '#ffc83d', '#4ac3ff', '#7be36b', '#b07bff', '#ff8fc0', '#ffa23d'];
+    rr(ctx, l, t, q.w, q.h, q.w * .04); ctx.fillStyle = '#7a5530'; ctx.fill(); rr(ctx, l + q.w * .05, t + q.w * .05, q.w * .9, q.h - q.w * .1, q.w * .02); ctx.fillStyle = '#4a3320'; ctx.fill();
+    for (let r = 0; r < 2; r++) { const base = t + q.h * (r ? .93 : .47), bw = q.w * .09; let x = l + q.w * .08;
+      for (let i = 0; i < 8 && x < l + q.w * .88; i++) { const k = (i * 3 + r * 2) % 7, bh = q.h * (.3 + ((i * 5 + r * 2) % 4) * .025), w2 = bw * (1 + (i % 3) * .15); ctx.fillStyle = cols[k]; ctx.fillRect(x, base - bh, w2 - 2, bh); ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillRect(x + w2 * .2, base - bh * .8, w2 * .5, bh * .1); x += w2; }
+      ctx.fillStyle = '#7a5530'; ctx.fillRect(l, base, q.w, q.h * .06); } }
   /* floor and rug */
   ctx.fillStyle = '#8d6a9e'; ctx.fillRect(0, fy, W, H); ctx.strokeStyle = 'rgba(60,35,80,.3)'; ctx.lineWidth = 2; ctx.beginPath(); for (let y = fy + 26, r = 0; y < H; y += 26 + r * 6, r++) { ctx.moveTo(0, y); ctx.lineTo(W, y); } ctx.stroke();
   ctx.fillStyle = '#fff3dc'; ctx.fillRect(0, fy - 10, W, 12);
