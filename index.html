@@ -30,6 +30,7 @@ html,body{height:100%;margin:0;overflow:hidden;background:var(--wall-deep);
   -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 #stage{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #drag{position:fixed;left:0;top:0;width:96px;height:96px;pointer-events:none;display:none;z-index:5}
+body.splat #tray{opacity:.3;pointer-events:none}
 #tray{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:3;
   width:min(700px,calc(100% - 32px));touch-action:none;display:flex;flex-direction:column;align-items:flex-start}
 #tabs{display:flex;gap:6px;padding-left:18px}
@@ -693,7 +694,7 @@ const foam = [], targets = [];
 let asleep = false, sleepStart = 0, nightK = 0, zClock = 0, dirtClock = 0, scrubClock = 0;
 let hungerT = 120, awakeT = 0, boredT = 60, playing = false, playUntil = 0, spawnClock = 0, joyUntil = 0;
 function need() {
-  if (asleep || grabs.size || playing || merging || ride || match || feast || flying.length || chew > 0 || drag) return null;
+  if (splat || boomAt || asleep || grabs.size || playing || merging || ride || match || feast || flying.length || chew > 0 || drag) return null;
   if (state.dirt.length >= 4) return 'sponge';
   if (hungerT > 150) return 'strawberry';
   if (awakeT > 240) return 'moon';
@@ -718,6 +719,64 @@ function scrub(x, y) {
   if (state.dirt.length < before) { gainXP(4 * (before - state.dirt.length)); sfx.pop(); if (!state.dirt.length) { sfx.sparkle(); joyUntil = time + 1.5; } }
   if (Math.random() < .15) sfx.squish();
   for (const pt of pts) { const d = Math.hypot(pt.x - x, pt.y - y); if (d < R * .5) { pt.vx += rand(-40, 40); pt.vy += rand(-20, 40); } }
+}
+/* kaboom: put in every mix-in you own and the slime bursts; scrape the globs back into a pile to put it together again */
+let splat = null, boomAt = 0;
+function explode() {
+  boomAt = 0; if (splat || playing || merging || ride || match || feast) return;
+  if (asleep) setSleep(false);
+  grabs.clear(); tickle = 0;
+  const c = centroid(), py = groundY - R0 * .2, bits = state.mix.slice(), globs = [];
+  for (let i = 0; i < 12; i++) {
+    let tx, ty, n = 0;
+    do { tx = rand(50, W - 50); ty = rand(110, groundY - 10); } while (++n < 40 && (Math.hypot(tx - cx, ty - py) < R0 * .55 || globs.some(g => Math.hypot(tx - g.tx, ty - g.ty) < R0 * .22)));
+    const r = Math.max(26, R0 * rand(.11, .17)), lobes = [];
+    for (let k = 0; k < 6; k++) { const a = k / 6 * TAU + rand(-.4, .4), d = rand(.55, .95); lobes.push({ x: Math.cos(a) * d, y: Math.sin(a) * d * .8, r: rand(.3, .5) }); }
+    const mine = []; for (let k = 0; k < 2 && bits.length; k++) { const b = bits.splice(Math.floor(rand(0, bits.length)), 1)[0]; mine.push({ k: b.k, h: b.h, x: rand(-.4, .4), y: rand(-.35, .35), r: b.r }); }
+    globs.push({ x: c.x, y: c.y, x0: c.x, y0: c.y, tx, ty, t: 0, r, lobes, bits: mine, drip: rand(.6, 1.6) });
+  }
+  splat = { globs, total: globs.length, fingers: new Map(), sound: 0 };
+  burst(c.x, c.y, col.h, 40); tone('sawtooth', 220, 50, .35, .16); sfx.splash(); sfx.pop();
+  state.mix = []; save(); growthTo = .24; growth = .3; wobble(300);
+  document.body.classList.add('splat');
+}
+function splatAbsorb(g) {
+  const c = centroid();
+  if (g.t < 1 || !(inside(g.x, g.y) || Math.hypot(g.x - c.x, g.y - c.y) < Math.max(R, 50) + g.r * .3)) return;
+  splat.globs.splice(splat.globs.indexOf(g), 1); sfx.squish(); sfx.pop(); burst(g.x, g.y, col.h, 6); wobble(140); gainXP(1);
+  growthTo = .24 + .76 * (1 - splat.globs.length / splat.total);
+  if (!splat.globs.length) {
+    splat = null; document.body.classList.remove('splat'); growthTo = 1 + fed * .022; joyUntil = time + 2.5; boredT = 0; wobble(340); sfx.sparkle(); sfx.boing(); gainXP(10); addCoins(2);
+    for (let i = 0; i < 10; i++) parts.push({ type: 'heart', x: c.x + rand(-R0, R0), y: c.y - R0 * .3, vx: rand(-40, 40), vy: rand(-160, -80), life: 1.5, max: 1.5, size: rand(16, 30) });
+  }
+}
+function splatDown(e) { splat.fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { cv.setPointerCapture(e.pointerId); } catch (err) {} }
+function splatMove(e) {
+  const f = splat.fingers.get(e.pointerId); if (!f) return;
+  const dx = e.clientX - f.x, dy = e.clientY - f.y; let moved = false;
+  for (const g of splat.globs.slice()) {
+    if (!splat || g.t < 1 || Math.hypot(g.x - f.x, g.y - f.y) > g.r + 42) continue;
+    g.x = clamp(g.x + dx, 20, W - 20); g.y = clamp(g.y + dy, 70, groundY + 6); moved = true; splatAbsorb(g);
+  }
+  f.x = e.clientX; f.y = e.clientY;
+  if (splat && moved && time > splat.sound && Math.hypot(dx, dy) > 2) { splat.sound = time + .22; sfx.squish(); parts.push({ type: 'crumb', x: f.x, y: f.y, vx: rand(-60, 60), vy: rand(-120, -20), life: .4, max: .4, size: rand(3, 6), hue: col.h }); }
+}
+function drawSplat() {
+  const { h, s, l } = col, body = `hsl(${h},${s}%,${l}%)`, line = `hsl(${h},${Math.min(s, 70)}%,${Math.max(18, l - 24)}%)`;
+  const c = centroid(), pr = Math.max(R, 50) * 1.3 + 6 * Math.sin(time * 4);
+  ctx.save(); ctx.setLineDash([10, 12]); ctx.lineDashOffset = -time * 30; ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.arc(c.x, c.y, pr, 0, TAU); ctx.stroke(); ctx.restore();
+  for (const g of splat.globs) {
+    const k = Math.min(1, g.t), z = g.r * (k < 1 ? .6 + .4 * k : 1 + .04 * Math.sin(time * 3 + g.drip * 9));
+    const shape = (grow, fill) => {
+      ctx.fillStyle = fill; ctx.beginPath(); ctx.arc(0, 0, z * .8 + grow, 0, TAU); ctx.fill();
+      for (const b of g.lobes) { ctx.beginPath(); ctx.arc(b.x * z, b.y * z, b.r * z + grow, 0, TAU); ctx.fill(); }
+      if (g.y < groundY - R0 * .2) { rr(ctx, -z * .14 - grow, 0, z * .28 + grow * 2, z * g.drip + grow, z * .14 + grow); ctx.fill(); }
+    };
+    ctx.save(); ctx.translate(g.x, g.y); shape(Math.max(3, R0 * .02), line); shape(0, body);
+    for (const b of g.bits) { ctx.save(); ctx.translate(b.x * z, b.y * z); ctx.rotate(b.r); draw(b.k, ctx, z * .3, b.h); ctx.restore(); }
+    ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.beginPath(); ctx.ellipse(-z * .3, -z * .35, z * .22, z * .11, -.6, 0, TAU); ctx.fill();
+    ctx.restore();
+  }
 }
 function setSleep(v) {
   if (asleep === v) return; asleep = v;
@@ -896,6 +955,8 @@ cv.addEventListener('pointerdown', e => {
     }
   }
   if (rewardNow) { rewardNow.t = Math.max(rewardNow.t, 2.1); return; }
+  if (splat) { splatDown(e); return; }
+  if (boomAt) return;
   if (feast) { feast.tx = e.clientX; feast.ty = clamp(e.clientY, 100, groundY + 10); try { cv.setPointerCapture(e.pointerId); } catch (err) {} return; }
   if (ride) { rideShoot(); return; }
   if (match) { matchTap(e.clientX, e.clientY); return; }
@@ -918,6 +979,7 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('pointermove', e => {
   look = { x: e.clientX, y: e.clientY, until: time + 2 };
+  if (splat) { splatMove(e); return; }
   if (feast) { feast.tx = e.clientX; feast.ty = clamp(e.clientY, 100, groundY + 10); return; }
   const hm = held.get(e.pointerId); if (hm) { hm.x = e.clientX; hm.y = e.clientY; return; }
   const g = grabs.get(e.pointerId); if (!g) return;
@@ -926,6 +988,7 @@ cv.addEventListener('pointermove', e => {
   setGrabTarget(g, e.clientX, e.clientY); g.peak = Math.max(g.peak, g.stretch);
 });
 function release(e) {
+  if (splat) splat.fingers.delete(e.pointerId);
   const hm = held.get(e.pointerId); if (hm) { held.delete(e.pointerId); if (minis.includes(hm)) dropMini(hm); return; }
   const g = grabs.get(e.pointerId); if (!g) return;
   grabs.delete(e.pointerId);
@@ -1054,6 +1117,8 @@ function addMix(kind) {
   for (let i = 0; i < 16; i++) state.mix.push({ k: kind, a: +rand(0.12, Math.PI - 0.12).toFixed(3), f: +(Math.sqrt(Math.random()) * .8).toFixed(3), r: +rand(0, TAU).toFixed(2), h: Math.round(kind === 'glitter' || kind === 'bead' || kind === 'sprinkle' ? rand(0, 360) : mixHue(kind) + rand(-25, 25)), z: +rand(.7, 1.25).toFixed(2), born: time });
   if (state.mix.length > 200) state.mix.splice(0, state.mix.length - 200);
   save(); wobble(180); sfx.sparkle();
+  const have = new Set(state.mix.map(m => m.k)), open = MIXINS.filter(m => unlocked('mixins', m));
+  if (!splat && !boomAt && open.length >= 3 && open.every(m => have.has(m)) && !(playing || merging || ride || match || feast)) boomAt = time + .9;
 }
 function wash() {
   if (!state.mix.length) return;
@@ -1091,7 +1156,7 @@ function render() {
 
   /* body */
   const { h, s, l } = col;
-  costumeBack(`hsl(${h},${s}%,${l}%)`, `hsl(${h},${Math.min(s, 70)}%,${Math.max(18, l - 24)}%)`);
+  if (!splat) costumeBack(`hsl(${h},${s}%,${l}%)`, `hsl(${h},${Math.min(s, 70)}%,${Math.max(18, l - 24)}%)`);
   blobPath();
   const g = ctx.createRadialGradient(c.x - R * .3, c.y - R * .5, R * .1, c.x, c.y, R * 1.5);
   g.addColorStop(0, `hsl(${h},${s}%,${Math.min(96, l + 14)}%)`); g.addColorStop(.6, `hsl(${h},${s}%,${l}%)`); g.addColorStop(1, `hsl(${h},${s}%,${l - 12}%)`);
@@ -1099,7 +1164,7 @@ function render() {
   const photoOn = state.color === 'photo' && photoReady;
   ctx.save(); ctx.clip();
   if (photoOn) drawPhoto(c);
-  costumeMarks(c);
+  if (!splat) costumeMarks(c);
   for (const m of state.mix) {
     const e = edgeAt(m.a), x = c.x + (e.x - c.x) * m.f, y = c.y + (e.y - c.y) * m.f;
     const pop = Math.min(1, Math.max(.01, (time - (m.born || -9)) * 4));
@@ -1139,6 +1204,7 @@ function render() {
   let lx = 0, ly = 0;
   const target = time < look.until ? look : { x: cx + Math.sin(time * .5) * R * 2, y: fy + Math.cos(time * .37) * R * .6 };
   { const dx = target.x - fx, dy = target.y - fy, d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / (R * 1.5)) * R * .055; lx = dx / d * k; ly = dy / d * k; }
+  if (!splat) {
   ctx.save(); ctx.translate(fx, fy); ctx.rotate(clamp((c.x - cx) / R * .35, -.4, .4));
   if (photoOn) ctx.globalAlpha = 0; /* the picture is the slime, so the drawn face steps aside */
   costumeFace(ink);
@@ -1166,13 +1232,15 @@ function render() {
   if (state.face === 'mustache') { ctx.translate(0, R * .1); draw('mustache', ctx, R * .8); }
   else if (state.face !== 'none') draw(state.face, ctx, R * .92);
   ctx.restore();
+  }
 
   /* hat */
-  if (state.hat !== 'none') {
+  if (state.hat !== 'none' && !splat) {
     const q = N / 4, top = pts[q], a = pts[q - 1], b = pts[q + 1], hs = R * .62;
     ctx.save(); ctx.translate(top.x, top.y); ctx.rotate(Math.atan2(a.y - b.y, a.x - b.x)); ctx.translate(0, -hs * .3); draw(state.hat, ctx, hs); ctx.restore();
   }
 
+  if (splat) drawSplat();
   /* thought bubble */
   const nd = need();
   if (nd) {
@@ -1285,6 +1353,9 @@ function frame(ms) {
     giggleClock -= dt; if (giggleClock <= 0) { giggleClock = .45; sfx.giggle(); gainXP(1); boredT = 0; const c = centroid(); parts.push({ type: 'heart', x: c.x + rand(-R * .7, R * .7), y: c.y - R * .5, vx: rand(-30, 30), vy: rand(-130, -80), life: 1.2, max: 1.2, size: rand(16, 28) }); }
   }
   if (feast) eatStep(dt);
+  if (boomAt) { for (const p of pts) { p.vx += rand(-1, 1) * R * .7; p.vy += rand(-1, 1) * R * .7; } if (time > boomAt) explode(); }
+  if (splat) for (const g of splat.globs) if (g.t < 1) { g.t = Math.min(1, g.t + dt / .32); const e = 1 - Math.pow(1 - g.t, 3); g.x = g.x0 + (g.tx - g.x0) * e; g.y = g.y0 + (g.ty - g.y0) * e; }
+  if (splat && !splat.fingers.size) for (const g of splat.globs.slice()) if (splat) splatAbsorb(g);
   if (match) {
     for (const k of match.cards) k.k += (k.up - k.k) * (1 - Math.exp(-dt * 14));
     if (match.hideAt && time > match.hideAt) matchHide();
