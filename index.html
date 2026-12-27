@@ -1373,7 +1373,7 @@ muteBtn.addEventListener('click', () => { state.muted = !state.muted; save(); bu
 /* ---------- smoothies: drop snacks in the blender, tap it to blend, and the slime drinks it and turns that color for a bit ---------- */
 const SIP = { strawberry: [255, 77, 109], cookie: [201, 138, 75], donut: [255, 143, 192], carrot: [255, 138, 42], melon: [255, 110, 130], icecream: [255, 236, 200], pizza: [242, 170, 60] };
 let shake = null, shakeK = 1, tintUntil = 0, tintC = { h: 0, s: 0, l: 0 };
-function homeX() { return ride2 ? ride2.x : swim ? poolGeo().x : inBed ? bedGeo().x : inTub ? tubGeo().x : inSwing ? swingPos().x : smallRoom() ? Math.max(R0 * .56 + 10, W * .22) : W / 2 - (shake ? Math.min(W * .15, 160) : 0); }
+function homeX() { return ride2 ? ride2.x : swim ? poolGeo().x : inBed ? bedGeo().x : inTub ? tubGeo().x : inSwing ? swingPos().x : place === 'music' ? W / 2 : smallRoom() ? Math.max(R0 * .56 + 10, W * .22) : W / 2 - (shake ? Math.min(W * .15, 160) : 0); }
 function blenderGeo() { const h = clamp(groundY * .45, 150, 320), w = h * .5; return { x: W - Math.max(w * .95, W * .13), y: groundY + 2, w, h }; }
 function setShake(v) {
   if (!!shake === v) return;
@@ -1999,7 +1999,7 @@ function drawGarden() {
 }
 /* music room: a rainbow piano to play, and a drum when there is room for one */
 const KEYS = [60, 62, 64, 65, 67, 69, 71, 72], KEYC = ['#ff5468', '#ffa23d', '#ffd54a', '#7be36b', '#2fb37a', '#4ac3ff', '#3f6bff', '#b07bff'], keyAt = KEYS.map(() => -9); let drumAt = -9;
-function musicGeo() { const kw = Math.min(R0 * .2, W * .062, (rightEdge() - R0 * 1.14 - 30) / 8), left = rightEdge() - kw * 8, ph = kw * 3.6, drum = left - kw * 2.6 > Math.max(R0 * .56 + 10, W * .22) + R0 * .55 ? { x: left - kw * 1.5, r: kw * .95 } : null; return { kw, left, ph, top: groundY - ph * .72, kh: ph * .5, drum }; }
+function musicGeo() { const kw = Math.min(W * .105, R0 * .36), left = W / 2 - kw * 4, ph = Math.max(110, Math.min(kw * 2.2, groundY - R0 * .55 - 96)); return { kw, left, ph, top: groundY - ph * .74, kh: ph * .64, drum: null }; } /* a big piano across the room; the slime sits on its lid */
 function bop(hue) { smush = Math.max(smush, .16); joyUntil = time + 1.2; boredT = 0; if (asleep) setSleep(false); const c = centroid(); parts.push({ type: 'crumb', x: c.x + rand(-R * .6, R * .6), y: c.y - R * .5, vx: rand(-60, 60), vy: rand(-240, -140), life: .9, max: .9, size: rand(5, 9), hue }); if (time > toys.xpAt) { toys.xpAt = time + 4; gainXP(2); } }
 function musicTap(x, y) {
   const g = musicGeo(), i = Math.floor((x - g.left) / g.kw);
@@ -2402,7 +2402,7 @@ function frame(ms) {
   col.h = (col.h + dh * (tc.rainbow ? 1 : ck) + 360) % 360; col.s += (tc.s - col.s) * ck; col.l += (tc.l - col.l) * ck;
   growth += (growthTo - growth) * (1 - Math.exp(-dt * 5)); if (dancing) danceStep(); if (ride2) slideStep(dt); else tiltTo = dancing ? dance.tilt : inSwing ? -swingPos().th * .8 : 0;
   tilt += (tiltTo - tilt) * (1 - Math.exp(-dt * 12)); if (Math.abs(tilt) < .002 && !tiltTo) tilt = 0; smush = Math.max(0, smush - dt * 1.5);
-  lift += ((ride2 ? ride2.lift : dancing ? dance.lift : inBed ? bedGeo().lift : inTub ? tubGeo().lift + Math.sin(time * 2.2) * 2 : inSwing ? swingPos().lift : swim ? poolGeo().lift + Math.sin(time * 2.2) * 3 : 0) - lift) * (1 - Math.exp(-dt * (ride2 ? 22 : 8)));
+  lift += ((ride2 ? ride2.lift : dancing ? dance.lift : inBed ? bedGeo().lift : inTub ? tubGeo().lift + Math.sin(time * 2.2) * 2 : inSwing ? swingPos().lift : place === 'music' ? musicGeo().ph - 2 : swim ? poolGeo().lift + Math.sin(time * 2.2) * 3 : 0) - lift) * (1 - Math.exp(-dt * (ride2 ? 22 : 8)));
   if (place !== 'home' && (ride || match || feast)) setPlace('home');
   if (bedSleepAt && time > bedSleepAt) { bedSleepAt = 0; if (inBed) setSleep(true); }
   if (kit.bake && time > kit.bake) { kit.bake = 0; const o = kitGeo().oven; tone('sine', 1320, 1320, .35, .12); flying.push({ kind: ['cookie', 'donut', 'pizza'][Math.floor(Math.random() * 3)], x0: o.x, y0: groundY - o.h * .45, t: 0 }); }
