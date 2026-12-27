@@ -155,6 +155,9 @@ body.splat .gob{opacity:.3;pointer-events:none}
 #go5.back{top:76px;left:auto;right:14px}
 #go5.back canvas{transform:none}
 #go6{top:140px;right:14px;background:#7be36b}
+#go7{top:76px;right:14px;background:#b07bff}
+#go7.back{top:128px;left:14px;right:auto}
+#go7.back canvas{transform:scaleX(-1)}
 #go[hidden],#go2[hidden],#go3[hidden],#danceBtn[hidden],.gob[hidden]{display:none}
 @media (max-width:420px){.item{width:58px;height:58px}.tab{width:46px}#tabs{gap:4px;padding-left:12px}}
 </style>
@@ -167,6 +170,7 @@ body.splat .gob{opacity:.3;pointer-events:none}
 <button id="go4" class="gob" type="button" aria-label="Go to the kitchen"></button>
 <button id="go5" class="gob" type="button" aria-label="Go to the bathroom" hidden></button>
 <button id="go6" class="gob" type="button" aria-label="Go to the art room" hidden></button>
+<button id="go7" class="gob" type="button" aria-label="Go to the playroom" hidden></button>
 <button id="danceBtn" type="button" aria-label="Dance" aria-pressed="false" hidden></button>
 <button id="mute" aria-label="Sound" aria-pressed="true"></button>
 <div id="hud"><button id="path" aria-label="Rewards"><span id="star"></span><span id="bar"><span id="fill"></span></span><span id="next"></span></button><div id="coins" aria-label="Coins"><span id="coinI"></span><span id="coinN">0</span></div></div>
@@ -1171,6 +1175,7 @@ cv.addEventListener('pointerdown', e => {
   if (place === 'kitchen' && !inside(e.clientX, e.clientY)) { const k = kitGeo(); if (overBox(k.oven, e.clientX, e.clientY)) { kitUse('oven'); return; } if (overBox(k.fridge, e.clientX, e.clientY)) { kitUse('fridge'); return; } }
   if (place === 'bath') { const over = overTub(e.clientX, e.clientY), on = inside(e.clientX, e.clientY); if (!inTub && over && !on) { setTub(true); return; } if (inTub && !on && !over) { setTub(false); return; } if (inTub) { tubBubbles(6); sfx.pop(); } }
   if (place === 'art' && !inside(e.clientX, e.clientY) && overEasel(e.clientX, e.clientY)) { artOpen('free'); return; }
+  if (place === 'play' && !inside(e.clientX, e.clientY) && toyTap(e.clientX, e.clientY)) return;
   if (place === 'yard' && ride2) return;
   if (place === 'yard' && !inside(e.clientX, e.clientY) && overSlide(e.clientX, e.clientY)) { startSlide(); return; }
   if (place === 'yard') { const over = overPool(e.clientX, e.clientY), on = inside(e.clientX, e.clientY); if (!swim && over && !on) { setSwim(true); return; } if (swim && !on && !over) { setSwim(false); return; } if (swim && on) splashAt(e.clientX, 5); }
@@ -1598,7 +1603,7 @@ function setPlace(v) {
   if (v !== 'home') { if (feast) setEat(false); if (match) setMatch(false); if (ride) setRide(false); }
   place = v; cx = homeX(); goBtn.classList.toggle('back', v === 'yard'); goBtn.setAttribute('aria-label', v === 'yard' ? 'Go back home' : 'Go to the backyard'); wobble(200);
   goBtn.hidden = v === 'dance' || v === 'bed'; go2.hidden = v === 'yard' || v === 'bed'; go3.hidden = v === 'yard' || v === 'dance'; go3.classList.toggle('back', v === 'bed'); go3.setAttribute('aria-label', v === 'bed' ? 'Go back downstairs' : 'Go upstairs to the bedroom'); go2.classList.toggle('back', v !== 'dance'); go2.setAttribute('aria-label', v === 'dance' ? 'Go back home' : 'Go to the dance room'); danceBtn.hidden = v !== 'dance';
-  const vis = { home: [goBtn, go2, go3, go4], yard: [goBtn], dance: [go2], bed: [go3, go5, go6], kitchen: [go4], bath: [go5], art: [go6] }[v]; for (const b of [goBtn, go2, go3, go4, go5, go6]) b.hidden = !vis.includes(b);
+  const vis = { home: [goBtn, go2, go3, go4], yard: [goBtn], dance: [go2], bed: [go3, go5, go6], kitchen: [go4, go7], bath: [go5], art: [go6], play: [go7] }[v]; go7.classList.toggle('back', v === 'play'); go7.setAttribute('aria-label', v === 'play' ? 'Go back to the kitchen' : 'Go to the playroom'); for (const b of [goBtn, go2, go3, go4, go5, go6, go7]) b.hidden = !vis.includes(b);
   go4.classList.toggle('back', v === 'kitchen'); go5.classList.toggle('back', v === 'bath'); go6.classList.toggle('back', v === 'art');
   go4.setAttribute('aria-label', v === 'kitchen' ? 'Go back home' : 'Go to the kitchen'); go5.setAttribute('aria-label', v === 'bath' ? 'Go back to the bedroom' : 'Go to the bathroom'); go6.setAttribute('aria-label', v === 'art' ? 'Go back to the bedroom' : 'Go to the art room');
 }
@@ -1861,6 +1866,69 @@ function drawArtRoom() {
   /* paint pots */
   for (let i = 0; i < 3; i++) { const x = g.x - g.w * .85 - i * g.w * .26, u = g.w * .1; if (x < g.w) break; ctx.beginPath(); ctx.moveTo(x - u, gy - u * 1.7); ctx.lineTo(x + u, gy - u * 1.7); ctx.lineTo(x + u * .8, gy); ctx.lineTo(x - u * .8, gy); ctx.closePath(); ctx.fillStyle = '#d7dbe6'; ctx.fill(); ctx.beginPath(); ctx.ellipse(x, gy - u * 1.7, u, u * .3, 0, 0, TAU); ctx.fillStyle = INKS[[1, 4, 7][i]]; ctx.fill(); }
 }
+/* ---------- playroom (purple arrow from the kitchen): a bouncy ball, a block tower to knock down, a toy train and a squeaky teddy ---------- */
+const go7 = document.getElementById('go7'); go7.appendChild(iconCanvas('arrow')); go7.addEventListener('click', () => { setPlace(place === 'play' ? 'kitchen' : 'play'); sfx.pop(); });
+const toys = { w: 0, g: 0, u: 0, ball: null, blocks: [], fall: 0, train: 0, hug: 0, xpAt: 0 };
+function toyCheck() {
+  if (toys.w === W && toys.g === groundY) return; toys.w = W; toys.g = groundY; const u = toys.u = Math.min(R0 * .2, W * .07);
+  toys.ball = { x: W * .72, y: groundY - u * .7, vx: 0, vy: 0, r: u * .7, a: 0 }; toys.fall = 0; toys.train = 0;
+  const bx = W * .55, sz = u * .9; toys.blocks = [[-1, 0], [0, 0], [1, 0], [-.5, 1], [.5, 1], [0, 2]].map(([i, j], n) => ({ hx: bx + i * sz, hy: groundY - sz / 2 - j * sz, x: bx + i * sz, y: groundY - sz / 2 - j * sz, vx: 0, vy: 0, a: 0, va: 0, c: INKS[[0, 3, 6, 4, 8, 1][n]], n }));
+}
+function teddyGeo() { const u = toys.u; return { x: W - Math.max(14, W * .04) - u * 1.4, y: groundY - u * 1.5, u }; }
+function toyJoy() { boredT = 0; joyUntil = time + 1.5; if (asleep) setSleep(false); if (time > toys.xpAt) { toys.xpAt = time + 4; gainXP(2); } }
+function toyTap(x, y) {
+  toyCheck(); const b = toys.ball, u = toys.u, t = teddyGeo(), sz = u * .9;
+  if (Math.hypot(x - b.x, y - b.y) < b.r * 1.8) { b.vy = -rand(900, 1300); b.vx = rand(-1, 1) * 420 + (b.x - x) * 6; sfx.boing(); toyJoy(); return true; }
+  const tx = trainX(); if (!toys.train && Math.abs(x - tx) < u * 2 && Math.abs(y - (groundY + u * .55)) < u * .9) { toys.train = time; tone('square', 880, 880, .18, .06); tone('square', 880, 880, .3, .06, .25); toyJoy(); return true; }
+  if (!toys.fall && toys.blocks.some(k => Math.abs(x - k.x) < sz * .7 && Math.abs(y - k.y) < sz * .7)) { toys.fall = time; for (const k of toys.blocks) { k.vx = rand(-260, 260); k.vy = -rand(200, 520) - k.n * 30; k.va = rand(-7, 7); } for (let i = 0; i < 5; i++) tone('triangle', rand(300, 700), 200, .06, .08, i * .07); toyJoy(); return true; }
+  if (Math.hypot(x - t.x, y - t.y) < u * 1.6) { toys.hug = time; tone('sine', 900, 1500, .12, .1); tone('sine', 1500, 900, .14, .1, .13); toyJoy(); const n = 5; for (let i = 0; i < n; i++) parts.push({ type: 'heart', x: t.x + rand(-u, u), y: t.y - u, vx: rand(-40, 40), vy: rand(-160, -80), life: 1.2, max: 1.2, size: rand(12, 22) }); return true; }
+  return false;
+}
+function trainX() { const home = W * .8, k = toys.train ? Math.min(1, (time - toys.train) / 5) : 0; return home - Math.sin(k * Math.PI) * W * .5; }
+function toyStep(dt) {
+  toyCheck(); const b = toys.ball, fl = groundY - b.r;
+  b.vy += 2200 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += b.vx * dt / b.r;
+  if (b.y > fl) { b.y = fl; if (b.vy > 160) { b.vy *= -.7; tone('sine', 220, 150, .07, .07); } else b.vy = 0; b.vx *= .985; if (Math.abs(b.vx) < 6) b.vx = 0; }
+  if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * .8; } if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * .8; } if (b.y < b.r + 60) { b.y = b.r + 60; b.vy = Math.abs(b.vy) * .6; }
+  const c = centroid(), d = Math.hypot(b.x - c.x, b.y - c.y), reach = R * .75 + b.r;
+  if (d < reach && d > 1) { const nx = (b.x - c.x) / d, ny = (b.y - c.y) / d; b.x = c.x + nx * reach; b.y = Math.min(fl, c.y + ny * reach); const sp = Math.max(380, Math.hypot(b.vx, b.vy) * .8); b.vx = nx * sp + (nx >= 0 ? 120 : -120); b.vy = Math.min(-300, ny * sp); wobble(160); sfx.squish(); joyUntil = time + 1.5; }
+  if (b.vx || b.vy) look = { x: b.x, y: b.y, until: time + .4 };
+  if (toys.train && time - toys.train > 5) toys.train = 0;
+  if (toys.train && Math.random() < dt * 6) parts.push({ type: 'bubble', x: trainX() + (trainDir() > 0 ? 1 : -1) * toys.u * .9, y: groundY - toys.u * .5, vx: rand(-20, 20), vy: rand(-120, -60), life: .8, max: .8, size: rand(4, 9), hue: 0 });
+  if (toys.fall) { const t = time - toys.fall, sz = toys.u * .9;
+    for (const k of toys.blocks) { if (t < 2.6) { k.vy += 2200 * dt; k.x += k.vx * dt; k.y += k.vy * dt; k.a += k.va * dt; if (k.y > groundY - sz / 2) { k.y = groundY - sz / 2; k.vy *= -.35; k.vx *= .8; k.va *= .7; if (Math.abs(k.vy) < 60) { k.vy = 0; k.a += (Math.round(k.a / (Math.PI / 2)) * Math.PI / 2 - k.a) * .3; } } k.x = Math.max(sz, Math.min(W - sz, k.x)); }
+      else { const e = 1 - Math.exp(-dt * 7); k.x += (k.hx - k.x) * e; k.y += (k.hy - k.y) * e; k.a += (0 - k.a) * e; } }
+    if (t > 3.6) { toys.fall = 0; for (const k of toys.blocks) { k.x = k.hx; k.y = k.hy; k.a = k.vx = k.vy = 0; } tone('sine', 660, 990, .12, .06); } }
+}
+function trainDir() { return toys.train && (time - toys.train) / 5 > .5 ? 1 : -1; }
+function drawPlay() {
+  toyCheck(); const fy = roomWall('#9fdcff', '#d3f0ff'), gy = groundY + 2, u = toys.u;
+  /* rainbow and bunting on the wall */
+  const rx = W * .5, rw = Math.min(W * .3, fy * .55); ['#ff5468', '#ffa23d', '#ffd54a', '#7be36b', '#4ac3ff', '#b07bff'].forEach((c, i) => { ctx.beginPath(); ctx.arc(rx, fy, rw * (1 - i * .11), Math.PI, TAU); ctx.lineWidth = rw * .1; ctx.strokeStyle = c; ctx.globalAlpha = .75; ctx.stroke(); }); ctx.globalAlpha = 1;
+  for (const d of [-1, 1]) for (const [x, y, r] of [[0, 0, .14], [.12, .02, .11], [-.12, .03, .1]]) dot(ctx, rx + d * rw * .78 + x * rw, fy - rw * .08 + y * rw, r * rw, '#fff');
+  const by = Math.min(150, fy * .3), fw = Math.max(46, W / 16); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); for (let x = 0; x <= W; x += 8) ctx.lineTo(x, by + Math.sin(x / fw * Math.PI) ** 2 * 12 - 60); ctx.stroke();
+  for (let i = 0, x = fw / 2; x < W; x += fw, i++) { const y = by - 60 + 12; ctx.beginPath(); ctx.moveTo(x - fw * .3, y - 8); ctx.lineTo(x + fw * .3, y - 8); ctx.lineTo(x, y + fw * .5); ctx.closePath(); ctx.fillStyle = INKS[[0, 3, 4, 6, 8, 1][i % 6]]; ctx.fill(); }
+  /* foam play mat floor */
+  for (let r = 0, y = fy; y < H; r++) { const h2 = 28 + r * 9, n = Math.ceil(W / 100); for (let q = 0; q < n; q++) { ctx.fillStyle = ['#ffd98a', '#a8e6a1', '#ffb3c8', '#a9d8ff'][(q + r * 2) % 4]; ctx.fillRect(q * 100, y, 100, h2); } y += h2; }
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, fy - 8, W, 10);
+  /* teddy */
+  const t = teddyGeo(), hk = time - toys.hug < .5 ? Math.sin((time - toys.hug) * Math.PI * 4) * .12 : 0; ctx.save(); ctx.translate(t.x, gy); ctx.scale(1 + hk, 1 - hk); const br = '#c98a4b', lt = '#f1d3a6';
+  for (const d of [-1, 1]) { dot(ctx, d * u * .75, -u * .3, u * .42, br); dot(ctx, d * u * .75, -u * .3, u * .22, lt); dot(ctx, d * u * .95, -u * 1.5, u * .34, br); dot(ctx, d * u * .62, -u * 3.05, u * .32, br); dot(ctx, d * u * .62, -u * 3.05, u * .17, lt); }
+  ctx.beginPath(); ctx.ellipse(0, -u * 1.15, u * .95, u * 1.05, 0, 0, TAU); ctx.fillStyle = br; ctx.fill(); ctx.beginPath(); ctx.ellipse(0, -u * 1.05, u * .55, u * .65, 0, 0, TAU); ctx.fillStyle = lt; ctx.fill();
+  dot(ctx, 0, -u * 2.45, u * .78, br); ctx.beginPath(); ctx.ellipse(0, -u * 2.25, u * .36, u * .28, 0, 0, TAU); ctx.fillStyle = lt; ctx.fill(); dot(ctx, 0, -u * 2.34, u * .1, '#2a2352'); for (const d of [-1, 1]) dot(ctx, d * u * .32, -u * 2.62, u * .09, '#2a2352');
+  ctx.restore();
+  /* blocks */
+  const sz = u * .9; for (const k of toys.blocks) { ctx.save(); ctx.translate(k.x, k.y + 2); ctx.rotate(k.a); rr(ctx, -sz / 2, -sz / 2, sz, sz, sz * .14); ctx.fillStyle = k.c; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.15)'; ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,.85)'; if (k.n % 2) { starPath(ctx, sz * .26, 5, .45); ctx.fill(); } else { heartPath(ctx, sz * .42); ctx.fill(); } ctx.restore(); }
+  /* ball */
+  const b = toys.ball; ctx.save(); ctx.translate(b.x, b.y + 2); ctx.rotate(b.a); dot(ctx, 0, 0, b.r, '#fff'); for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, b.r, i * TAU / 3, i * TAU / 3 + TAU / 6); ctx.closePath(); ctx.fillStyle = ['#ff5468', '#4ac3ff', '#ffd54a'][i]; ctx.fill(); } dot(ctx, 0, 0, b.r * .2, '#fff'); ctx.restore(); ctx.beginPath(); ctx.arc(b.x, b.y + 2, b.r, 0, TAU); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.15)'; ctx.stroke();
+  /* train, on the mat in front */
+  const tx = trainX(), ty = gy + u * .95, dir = trainDir(), spin = toys.train ? time * 10 : 0; ctx.save(); ctx.translate(tx, ty); ctx.scale(dir, 1);
+  rr(ctx, -u * 2.1, -u * .8, u * 1.5, u * .62, u * .1); ctx.fillStyle = '#4ac3ff'; ctx.fill(); ctx.fillStyle = '#2a2352'; ctx.fillRect(-u * .65, -u * .35, u * .3, u * .08);
+  rr(ctx, -u * .4, -u * .85, u * 1.6, u * .67, u * .12); ctx.fillStyle = '#ff5468'; ctx.fill(); rr(ctx, -u * .4, -u * 1.4, u * .75, u * .7, u * .1); ctx.fillStyle = '#ff5468'; ctx.fill(); rr(ctx, -u * .26, -u * 1.26, u * .46, u * .36, u * .06); ctx.fillStyle = '#d3f0ff'; ctx.fill();
+  ctx.fillStyle = '#2a2352'; ctx.fillRect(u * .7, -u * 1.3, u * .26, u * .5); ctx.fillStyle = '#ffd54a'; ctx.fillRect(u * .62, -u * 1.4, u * .42, u * .14);
+  for (const x of [-1.75, -.95, -.05, .85]) { ctx.save(); ctx.translate(x * u, -u * .16); ctx.rotate(spin); dot(ctx, 0, 0, u * .26, '#2a2352'); dot(ctx, 0, 0, u * .1, '#ffd54a'); ctx.fillStyle = '#ffd54a'; ctx.fillRect(-u * .2, -1.5, u * .4, 3); ctx.restore(); }
+  ctx.restore();
+}
 /* the slide: tap it and the slime hops to the top, whooshes down the chute and lands in the pool */
 let ride2 = null, tilt = 0, tiltTo = 0, smush = 0;
 function slideGeo() { const g = poolGeo(), h = Math.min(R0 * .85, groundY * .45), x0 = Math.min(W * .5, g.x - g.rx - 40), x2 = g.x - g.rx * .7; return { x0, h, x1: x0 + (x2 - x0) * .45, h1: h * .22, x2, h2: g.ph + 8, pw: R0 * .3 }; }
@@ -1983,7 +2051,7 @@ function drawHome() {
 function render() {
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   /* wall + table */
-  if (place === 'yard') drawYard(); else if (place === 'dance') drawDance(); else if (place === 'bed') drawBedroom(); else if (place === 'kitchen') drawKitchen(); else if (place === 'bath') drawBath(); else if (place === 'art') drawArtRoom(); else drawHome();
+  if (place === 'yard') drawYard(); else if (place === 'dance') drawDance(); else if (place === 'bed') drawBedroom(); else if (place === 'kitchen') drawKitchen(); else if (place === 'bath') drawBath(); else if (place === 'art') drawArtRoom(); else if (place === 'play') drawPlay(); else drawHome();
 
   const c = centroid();
   let minX = 1e9, maxX = -1e9; for (const p of pts) { minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x); }
@@ -2147,6 +2215,7 @@ function frame(ms) {
   if (bedSleepAt && time > bedSleepAt) { bedSleepAt = 0; if (inBed) setSleep(true); }
   if (kit.bake && time > kit.bake) { kit.bake = 0; const o = kitGeo().oven; tone('sine', 1320, 1320, .35, .12); flying.push({ kind: ['cookie', 'donut', 'pizza'][Math.floor(Math.random() * 3)], x0: o.x, y0: groundY - o.h * .45, t: 0 }); }
   if (inTub && Math.random() < dt * 5) tubBubbles(1);
+  if (place === 'play') toyStep(dt);
   shakeK += ((smallRoom() ? .5 : shake ? .7 : 1) - shakeK) * (1 - Math.exp(-dt * 6)); R = R0 * growth * shakeK;
 
   acc += dt; while (acc > 1 / 120) { step(1 / 120); acc -= 1 / 120; }
