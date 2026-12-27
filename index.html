@@ -156,6 +156,11 @@ body.splat .gob{opacity:.3;pointer-events:none}
 #go5.back canvas{transform:none}
 #go6{top:140px;right:14px;background:#7be36b}
 #go,#go2,#go3,.gob{display:none!important} /* room arrows retired: the house map is the way around */
+#petBtn{position:fixed;left:14px;top:128px;z-index:3;width:72px;height:72px;border:0;padding:0;border-radius:50%;background:#fff3dc;cursor:pointer;display:grid;place-items:center;box-shadow:0 5px 0 rgba(0,0,0,.3)}
+#petBtn[aria-pressed=true]{background:var(--sun)}
+#petBtn canvas{width:56px;height:56px}
+#petBtn[hidden]{display:none}
+body.splat #petBtn{opacity:.3;pointer-events:none}
 #mapBtn{position:fixed;top:14px;right:78px;z-index:3;width:52px;height:52px;border:0;padding:0;border-radius:50%;background:#fff3dc;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,0,0,.25)}
 #mapBtn canvas{width:36px;height:36px}
 body.splat #mapBtn{opacity:.3;pointer-events:none}
@@ -183,6 +188,7 @@ body.splat #mapBtn{opacity:.3;pointer-events:none}
 <button id="go5" class="gob" type="button" aria-label="Go to the bathroom" hidden></button>
 <button id="go6" class="gob" type="button" aria-label="Go to the art room" hidden></button>
 <button id="go7" class="gob" type="button" aria-label="Go to the playroom" hidden></button>
+<button id="petBtn" type="button" aria-label="Turn the pet into a dog" aria-pressed="false" hidden></button>
 <button id="mapBtn" type="button" aria-label="House map"></button>
 <div id="map" hidden><div id="house"></div></div>
 <button id="danceBtn" type="button" aria-label="Dance" aria-pressed="false" hidden></button>
@@ -245,7 +251,7 @@ const LABELS = {
 
 /* ---------- saved state ---------- */
 const KEY = 'gloop-v1';
-let state = { color: 'lime', mix: [], hat: 'none', muted: false, tab: 'colors', dirt: [], face: 'none', xp: 0, level: 0, coins: 10, cx: 0, name: 'Gloop', costume: 'none' };
+let state = { color: 'lime', mix: [], hat: 'none', muted: false, tab: 'colors', dirt: [], face: 'none', xp: 0, level: 0, coins: 10, cx: 0, name: 'Gloop', costume: 'none', pet: 'cat' };
 function loadLocal() { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
 
@@ -1618,7 +1624,7 @@ function setPlace(v) {
   if (dancing) setDance(false);
   if (v !== 'home') { if (feast) setEat(false); if (match) setMatch(false); if (ride) setRide(false); }
   place = v; cx = homeX(); goBtn.classList.toggle('back', v === 'yard'); goBtn.setAttribute('aria-label', v === 'yard' ? 'Go back home' : 'Go to the backyard'); wobble(200);
-  goBtn.hidden = v === 'dance' || v === 'bed'; go2.hidden = v === 'yard' || v === 'bed'; go3.hidden = v === 'yard' || v === 'dance'; go3.classList.toggle('back', v === 'bed'); go3.setAttribute('aria-label', v === 'bed' ? 'Go back downstairs' : 'Go upstairs to the bedroom'); go2.classList.toggle('back', v !== 'dance'); go2.setAttribute('aria-label', v === 'dance' ? 'Go back home' : 'Go to the dance room'); danceBtn.hidden = v !== 'dance';
+  goBtn.hidden = v === 'dance' || v === 'bed'; go2.hidden = v === 'yard' || v === 'bed'; go3.hidden = v === 'yard' || v === 'dance'; go3.classList.toggle('back', v === 'bed'); go3.setAttribute('aria-label', v === 'bed' ? 'Go back downstairs' : 'Go upstairs to the bedroom'); go2.classList.toggle('back', v !== 'dance'); go2.setAttribute('aria-label', v === 'dance' ? 'Go back home' : 'Go to the dance room'); danceBtn.hidden = v !== 'dance'; petBtn.hidden = v !== 'pet'; petBtn.setAttribute('aria-pressed', String(state.pet === 'dog'));
   const vis = { home: [goBtn, go2, go3, go4], yard: [goBtn], dance: [go2], bed: [go3, go5, go6], kitchen: [go4, go7], bath: [go5], art: [go6], play: [go7] }[v] || []; go7.classList.toggle('back', v === 'play'); go7.setAttribute('aria-label', v === 'play' ? 'Go back to the kitchen' : 'Go to the playroom'); for (const b of [goBtn, go2, go3, go4, go5, go6, go7]) b.hidden = !vis.includes(b);
   go4.classList.toggle('back', v === 'kitchen'); go5.classList.toggle('back', v === 'bath'); go6.classList.toggle('back', v === 'art');
   go4.setAttribute('aria-label', v === 'kitchen' ? 'Go back home' : 'Go to the kitchen'); go5.setAttribute('aria-label', v === 'bath' ? 'Go back to the bedroom' : 'Go to the bathroom'); go6.setAttribute('aria-label', v === 'art' ? 'Go back to the bedroom' : 'Go to the art room');
@@ -2052,10 +2058,14 @@ function petY() { const g = petGeo(), j = (time - pet.jump) / .6; return groundY
 function petHearts(n) { const g = petGeo(); for (let i = 0; i < n; i++) parts.push({ type: 'heart', x: pet.x + rand(-g.pr, g.pr), y: groundY - g.pr * 1.4, vx: rand(-40, 40), vy: rand(-160, -80), life: 1.2, max: 1.2, size: rand(12, 22) }); }
 function petTap(x, y) {
   petCheck(); const g = petGeo();
-  if (Math.hypot(x - pet.x, y - (petY() - g.pr * .5)) < g.pr * 1.7) { pet.jump = time; tone('sine', 1000, 1700, .12, .1); tone('sine', 1700, 1200, .12, .1, .12); petHearts(5); toyJoy(); return true; }
+  if (Math.hypot(x - pet.x, y - (petY() - g.pr * .5)) < g.pr * 1.7) { pet.jump = time; petVoice(); petHearts(5); toyJoy(); return true; }
   if (Math.abs(x - g.bowl) < g.pr * 1.5 && y > groundY - g.pr * 1.4 && y < groundY + 30) { if (pet.food <= 0) { pet.food = 1; pet.tx = g.bowl + g.pr * 1.7; pet.eatT = 0; for (let i = 0; i < 3; i++) tone('triangle', 500 + i * 120, 400, .05, .08, i * .06); } return true; }
   return false;
 }
+const petBtn = document.getElementById('petBtn');
+petBtn.appendChild(mapIcon(c => { const br = '#c98a4b'; for (const d of [-1, 1]) { c.beginPath(); c.ellipse(d * 34, -4, 13, 26, d * .25, 0, TAU); c.fillStyle = '#8a5a3c'; c.fill(); } dot(c, 0, 0, 32, br); c.beginPath(); c.ellipse(0, 12, 17, 13, 0, 0, TAU); c.fillStyle = '#f1d3a6'; c.fill(); dot(c, 0, 5, 6, '#2a2352'); for (const d of [-1, 1]) dot(c, d * 13, -10, 5, '#2a2352'); c.beginPath(); c.ellipse(0, 22, 6, 8, 0, 0, TAU); c.fillStyle = '#ff6f7f'; c.fill(); }));
+petBtn.addEventListener('click', () => { state.pet = state.pet === 'dog' ? 'cat' : 'dog'; save(); petBtn.setAttribute('aria-pressed', String(state.pet === 'dog')); petBtn.setAttribute('aria-label', state.pet === 'dog' ? 'Turn the pet back into a cat' : 'Turn the pet into a dog'); pet.jump = time; petVoice(); sfx.sparkle(); const g = petGeo(); for (let i = 0; i < 14; i++) parts.push({ type: 'crumb', x: pet.x + rand(-g.pr, g.pr), y: groundY - g.pr * rand(.2, 1.4), vx: rand(-160, 160), vy: rand(-280, -60), life: .9, max: .9, size: rand(4, 8), hue: rand(0, 360) }); toyJoy(); });
+function petVoice() { if (state.pet === 'dog') { tone('square', 330, 190, .12, .09); tone('square', 350, 200, .14, .09, .2); } else { tone('sine', 900, 1500, .14, .1); tone('sine', 1500, 800, .22, .1, .14); } }
 function petStep(dt) {
   petCheck(); const g = petGeo(), d = pet.tx - pet.x;
   if (Math.abs(d) > 4) { pet.dir = Math.sign(d); pet.x += pet.dir * Math.min(Math.abs(d), 170 * dt); pet.ph += dt * 11; }
@@ -2075,9 +2085,14 @@ function drawPet() {
   /* the pet */
   const y = petY() + 2, air = groundY - petY(), sq = 1 + Math.min(.25, air / (pr * 6)) - (pet.food > 0 && Math.abs(pet.x - pet.tx) < 5 ? Math.abs(Math.sin(time * 9)) * .12 : 0);
   ctx.beginPath(); ctx.ellipse(pet.x, gy + 3, pr * 1.05, pr * .16, 0, 0, TAU); ctx.fillStyle = 'rgba(0,0,0,.12)'; ctx.fill();
-  ctx.save(); ctx.translate(pet.x, y); ctx.scale(pet.dir / sq, sq); ctx.beginPath(); ctx.moveTo(-pr * 1.05, 0); ctx.bezierCurveTo(-pr * 1.05, -pr * 1.5, pr * 1.05, -pr * 1.5, pr * 1.05, 0); ctx.closePath(); ctx.fillStyle = '#ff9fd0'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = '#e06aa8'; ctx.stroke();
-  for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * pr * .7, -pr * .85); ctx.lineTo(d * pr * .85, -pr * 1.45); ctx.lineTo(d * pr * .3, -pr * 1.08); ctx.closePath(); ctx.fillStyle = '#ff9fd0'; ctx.fill(); ctx.stroke(); }
-  for (const d of [-.1, .55]) { dot(ctx, d * pr, -pr * .55, pr * .14, '#2a2352'); dot(ctx, d * pr + pr * .04, -pr * .6, pr * .05, '#fff'); } ctx.strokeStyle = '#2a2352'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(pr * .22, -pr * .36, pr * .16, .2, Math.PI - .2); ctx.stroke();
+  const dog = state.pet === 'dog', body = dog ? '#d9a066' : '#ff9fd0', line = dog ? '#a8713d' : '#e06aa8';
+  ctx.save(); ctx.translate(pet.x, y); ctx.scale(pet.dir / sq, sq); ctx.lineWidth = 4; ctx.strokeStyle = line; ctx.lineCap = 'round';
+  /* tail: a wagging stub for the dog, a curly one for the cat */
+  ctx.lineWidth = pr * .2; ctx.beginPath(); if (dog) { const wg = Math.sin(time * 14) * .5; ctx.moveTo(-pr * .9, -pr * .3); ctx.lineTo(-pr * (1.25 + wg * .15), -pr * (.75 - wg * .2)); } else { ctx.moveTo(-pr * .9, -pr * .2); ctx.bezierCurveTo(-pr * 1.6, -pr * .2, -pr * 1.5, -pr * 1.1 + Math.sin(time * 3) * pr * .1, -pr * 1.15, -pr * 1.15); } ctx.strokeStyle = body; ctx.stroke(); ctx.lineWidth = 4; ctx.strokeStyle = line;
+  ctx.beginPath(); ctx.moveTo(-pr * 1.05, 0); ctx.bezierCurveTo(-pr * 1.05, -pr * 1.5, pr * 1.05, -pr * 1.5, pr * 1.05, 0); ctx.closePath(); ctx.fillStyle = body; ctx.fill(); ctx.stroke();
+  if (dog) { for (const d of [-1, 1]) { ctx.beginPath(); ctx.ellipse(d * pr * .78 + pr * .1, -pr * .78, pr * .26, pr * .5, d * .35, 0, TAU); ctx.fillStyle = '#8a5a3c'; ctx.fill(); } ctx.beginPath(); ctx.ellipse(pr * .28, -pr * .34, pr * .34, pr * .24, 0, 0, TAU); ctx.fillStyle = '#f6e2c0'; ctx.fill(); dot(ctx, pr * .3, -pr * .44, pr * .1, '#2a2352'); ctx.beginPath(); ctx.ellipse(pr * .3, -pr * .14, pr * .1, pr * .16, 0, 0, TAU); ctx.fillStyle = '#ff6f7f'; ctx.fill(); }
+  else { for (const d of [-1, 1]) { ctx.beginPath(); ctx.moveTo(d * pr * .7, -pr * .85); ctx.lineTo(d * pr * .85, -pr * 1.45); ctx.lineTo(d * pr * .3, -pr * 1.08); ctx.closePath(); ctx.fillStyle = body; ctx.fill(); ctx.stroke(); } ctx.lineWidth = 2; ctx.beginPath(); for (const d of [-1, 1]) for (const k of [-.1, .1]) { ctx.moveTo(pr * .22 + d * pr * .3, -pr * .36); ctx.lineTo(pr * .22 + d * pr * .75, -pr * (.36 + k * 1.5)); } ctx.stroke(); ctx.lineWidth = 4; }
+  for (const d of [-.1, .55]) { dot(ctx, d * pr, -pr * .55, pr * .14, '#2a2352'); dot(ctx, d * pr + pr * .04, -pr * .6, pr * .05, '#fff'); } ctx.strokeStyle = '#2a2352'; ctx.lineWidth = 3; ctx.lineCap = 'round'; if (!dog) { ctx.beginPath(); ctx.arc(pr * .22, -pr * .36, pr * .16, .2, Math.PI - .2); ctx.stroke(); }
   ctx.restore();
 }
 /* treehouse: tap the swing and the slime hops on and swings */
