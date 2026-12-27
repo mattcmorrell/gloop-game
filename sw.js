@@ -1,5 +1,5 @@
 // Offline support: serve the game from cache, and refresh the cache in the background when online.
-const CACHE = 'gloop-v23';
+const CACHE = 'gloop-v24';
 const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {

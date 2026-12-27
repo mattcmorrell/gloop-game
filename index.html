@@ -155,6 +155,17 @@ body.splat .gob{opacity:.3;pointer-events:none}
 #go5.back{top:76px;left:auto;right:14px}
 #go5.back canvas{transform:none}
 #go6{top:140px;right:14px;background:#7be36b}
+#mapBtn{position:fixed;top:14px;right:78px;z-index:3;width:52px;height:52px;border:0;padding:0;border-radius:50%;background:#fff3dc;cursor:pointer;display:grid;place-items:center;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+#mapBtn canvas{width:36px;height:36px}
+body.splat #mapBtn{opacity:.3;pointer-events:none}
+#map{position:fixed;inset:0;z-index:9;background:rgba(20,14,60,.93);display:grid;place-items:center;padding:12px}
+#map[hidden]{display:none}
+#house{position:relative;display:flex;flex-direction:column;align-items:center;gap:10px;background:var(--tray);border-radius:22px;padding:14px;margin-top:70px;box-shadow:0 8px 0 rgba(0,0,0,.3)}
+#house:before{content:"";position:absolute;left:8%;right:8%;bottom:100%;height:70px;margin-bottom:-2px;background:#ff6f7f;clip-path:polygon(50% 0,100% 100%,0 100%)}
+.floor{display:flex;gap:10px;justify-content:center}
+.rm{width:min(21vw,132px);border:0;border-radius:16px;padding:8px 4px 6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:#fff;font:800 clamp(12px,2.2vw,16px)/1.1 ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold",system-ui,sans-serif;box-shadow:0 4px 0 rgba(0,0,0,.25)}
+.rm canvas{width:min(13vw,72px);height:min(13vw,72px);background:rgba(255,255,255,.92);border-radius:50%}
+.rm.here{outline:5px solid #fff;outline-offset:-5px}
 #go7{top:76px;right:14px;background:#b07bff}
 #go7.back{top:128px;left:14px;right:auto}
 #go7.back canvas{transform:scaleX(-1)}
@@ -171,6 +182,8 @@ body.splat .gob{opacity:.3;pointer-events:none}
 <button id="go5" class="gob" type="button" aria-label="Go to the bathroom" hidden></button>
 <button id="go6" class="gob" type="button" aria-label="Go to the art room" hidden></button>
 <button id="go7" class="gob" type="button" aria-label="Go to the playroom" hidden></button>
+<button id="mapBtn" type="button" aria-label="House map"></button>
+<div id="map" hidden><div id="house"></div></div>
 <button id="danceBtn" type="button" aria-label="Dance" aria-pressed="false" hidden></button>
 <button id="mute" aria-label="Sound" aria-pressed="true"></button>
 <div id="hud"><button id="path" aria-label="Rewards"><span id="star"></span><span id="bar"><span id="fill"></span></span><span id="next"></span></button><div id="coins" aria-label="Coins"><span id="coinI"></span><span id="coinN">0</span></div></div>
@@ -1929,6 +1942,25 @@ function drawPlay() {
   for (const x of [-1.75, -.95, -.05, .85]) { ctx.save(); ctx.translate(x * u, -u * .16); ctx.rotate(spin); dot(ctx, 0, 0, u * .26, '#2a2352'); dot(ctx, 0, 0, u * .1, '#ffd54a'); ctx.fillStyle = '#ffd54a'; ctx.fillRect(-u * .2, -1.5, u * .4, 3); ctx.restore(); }
   ctx.restore();
 }
+/* ---------- house map: the house button shows every room; tap one to go straight there ---------- */
+const mapEl = document.getElementById('map'), houseEl = document.getElementById('house'), mapBtn = document.getElementById('mapBtn');
+function mapIcon(fn) { const cv = document.createElement('canvas'); cv.width = cv.height = 108; const c = cv.getContext('2d'); c.translate(54, 54); fn(c); return cv; }
+const ROOMS = [
+  [['bath', 'Bathroom', '#5fd6c8', () => iconCanvas('sponge')], ['bed', 'Bedroom', '#4ac3ff', () => iconCanvas('moon')], ['art', 'Art Room', '#7be36b', () => mapIcon(c => { c.fillStyle = '#c98a4b'; c.beginPath(); c.ellipse(0, 4, 36, 28, -.2, 0, TAU); c.fill(); dot(c, 14, 14, 7, '#fff'); [[-18, -6, 0], [-4, -12, 3], [12, -8, 6], [-16, 12, 4]].forEach(([x, y, i]) => dot(c, x, y, 7, INKS[i])); })]],
+  [['dance', 'Dance Room', '#ff8fc0', () => mapIcon(c => { c.scale(1.25, 1.25); dot(c, 0, 0, 26, '#ff5d9e'); draw('note', c, 60); })], ['home', 'Home', '#8a6fe0', () => pic('me')], ['kitchen', 'Kitchen', '#ffa23d', () => iconCanvas('cookie')], ['play', 'Playroom', '#b07bff', () => mapIcon(c => { dot(c, 0, 0, 32, '#fff'); for (let i = 0; i < 3; i++) { c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 32, i * TAU / 3, i * TAU / 3 + TAU / 6); c.closePath(); c.fillStyle = ['#ff5468', '#4ac3ff', '#ffd54a'][i]; c.fill(); } dot(c, 0, 0, 7, '#fff'); })]],
+  [['yard', 'Backyard', '#2fb37a', () => mapIcon(c => { dot(c, 20, -22, 13, '#ffd54a'); c.fillStyle = '#7be36b'; c.fillRect(-40, 4, 80, 30); c.beginPath(); c.ellipse(-4, 16, 30, 12, 0, 0, TAU); c.fillStyle = '#4ac3ff'; c.fill(); c.lineWidth = 5; c.strokeStyle = '#fff'; c.stroke(); })]]
+];
+function openMap() {
+  houseEl.textContent = '';
+  for (const row of ROOMS) { const fl = document.createElement('div'); fl.className = 'floor';
+    for (const [id, name, color, icon] of row) { const b = document.createElement('button'); b.type = 'button'; b.className = 'rm' + (id === place ? ' here' : ''); b.style.background = color; b.appendChild(icon()); const t = document.createElement('span'); t.textContent = name; b.appendChild(t);
+      b.addEventListener('click', () => { mapEl.hidden = true; if (shake) setShake(false); setPlace(id); sfx.pop(); }); fl.appendChild(b); }
+    houseEl.appendChild(fl); }
+  mapEl.hidden = false; sfx.pop();
+}
+mapBtn.appendChild(mapIcon(c => { c.fillStyle = '#ff6f7f'; c.beginPath(); c.moveTo(0, -42); c.lineTo(46, -2); c.lineTo(-46, -2); c.closePath(); c.fill(); c.fillStyle = '#8a6fe0'; c.fillRect(-32, -4, 64, 44); c.fillStyle = '#ffd54a'; c.fillRect(-9, 12, 18, 28); }));
+mapBtn.addEventListener('click', () => { if (!splat) openMap(); });
+mapEl.addEventListener('click', e => { if (e.target === mapEl) mapEl.hidden = true; });
 /* the slide: tap it and the slime hops to the top, whooshes down the chute and lands in the pool */
 let ride2 = null, tilt = 0, tiltTo = 0, smush = 0;
 function slideGeo() { const g = poolGeo(), h = Math.min(R0 * .85, groundY * .45), x0 = Math.min(W * .5, g.x - g.rx - 40), x2 = g.x - g.rx * .7; return { x0, h, x1: x0 + (x2 - x0) * .45, h1: h * .22, x2, h2: g.ph + 8, pw: R0 * .3 }; }
